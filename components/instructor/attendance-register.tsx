@@ -1,0 +1,43 @@
+"use client";
+
+import { Check, Clock3, Save, UserCheck, Users, X } from "lucide-react";
+import { useMemo, useState } from "react";
+import { saveInstructorAttendanceBulk } from "@/app/instructor/actions";
+import { CenteredModal } from "@/components/ui/centered-modal";
+
+export type AttendanceStudent = { userId: string; fullName: string; statuses: Record<string, string> };
+export type AttendanceRosterStudent = { userId: string; fullName: string; status?: string };
+export type AttendanceUnit = { id: string; title: string; position: number };
+export type AttendanceSession = { id: string; title: string; startsAt: string; moduleId: string | null; canEdit: boolean };
+
+const attendanceDateFormatter=new Intl.DateTimeFormat("es-PE",{dateStyle:"medium",timeStyle:"short",timeZone:"America/Lima"});
+function normalizedStatus(value?:string){return value==="late"?"late":value==="absent"||value==="excused"?"absent":"present";}
+
+export function AttendanceRosterForm({courseId,cohortId,sessionId,sessionTitle,sessionStartsAt,students,canEdit,returnTo}:{courseId:string;cohortId:string;sessionId:string;sessionTitle:string;sessionStartsAt:string;students:AttendanceRosterStudent[];canEdit:boolean;returnTo:string}){
+  return <form className="teacher-bulk-attendance teacher-bulk-attendance--modal" action={saveInstructorAttendanceBulk}>
+    <input type="hidden" name="courseId" value={courseId}/><input type="hidden" name="cohortId" value={cohortId}/><input type="hidden" name="sessionId" value={sessionId}/><input type="hidden" name="returnTo" value={returnTo}/>
+    <header className="teacher-attendance-modal-context"><span><Clock3/><strong>{sessionTitle}</strong></span><time dateTime={sessionStartsAt}>{attendanceDateFormatter.format(new Date(sessionStartsAt))}</time></header>
+    {!canEdit?<p className="teacher-attendance-lock"><Clock3/>El registro se habilitará cuando inicie esta clase.</p>:null}
+    <ol className="teacher-attendance-roster">{students.map((student,index)=>{const current=normalizedStatus(student.status);return <li key={student.userId}><span className="teacher-attendance-roster__number">{index+1}</span><span className="teacher-attendance-roster__student"><UserCheck/><span><strong>{student.fullName}</strong><small>Estudiante matriculado</small></span></span><fieldset disabled={!canEdit}><legend>Asistencia de {student.fullName}</legend><label className="teacher-attendance-choice teacher-attendance-choice--present"><input type="radio" name={`status:${student.userId}`} value="present" defaultChecked={current==="present"}/><span><Check/>Asistió</span></label><label className="teacher-attendance-choice teacher-attendance-choice--late"><input type="radio" name={`status:${student.userId}`} value="late" defaultChecked={current==="late"}/><span><Clock3/>Tardanza</span></label><label className="teacher-attendance-choice teacher-attendance-choice--absent"><input type="radio" name={`status:${student.userId}`} value="absent" defaultChecked={current==="absent"}/><span><X/>No asistió</span></label></fieldset></li>})}</ol>
+    {!students.length?<p className="module-empty">Este grupo no tiene estudiantes activos para registrar.</p>:null}
+    <footer><span>{students.length} {students.length===1?"estudiante matriculado":"estudiantes matriculados"}</span><button className="button" disabled={!canEdit||!students.length}><Save/>Guardar asistencia</button></footer>
+  </form>;
+}
+
+export function AttendanceRegister({courseId,cohortId,units,sessions,students,initialSessionId}:{courseId:string;cohortId:string;units:AttendanceUnit[];sessions:AttendanceSession[];students:AttendanceStudent[];initialSessionId?:string}){
+  const initialValue=sessions.some((session)=>session.id===initialSessionId)?initialSessionId??"":"";
+  const [selectedSessionId,setSelectedSessionId]=useState(initialValue);
+  const selectedSession=useMemo(()=>sessions.find((session)=>session.id===selectedSessionId),[sessions,selectedSessionId]);
+  const sortedUnits=useMemo(()=>[...units].sort((a,b)=>a.position-b.position),[units]);
+  const selectedUnit=selectedSession?units.find((unit)=>unit.id===selectedSession.moduleId):undefined;
+  const selectedUnitNumber=selectedUnit?sortedUnits.findIndex((unit)=>unit.id===selectedUnit.id)+1:0;
+  const registeredSessions=sessions.filter((session)=>students.some((student)=>Boolean(student.statuses[session.id])));
+  const unassignedRegistered=registeredSessions.filter((session)=>!session.moduleId);
+  const historyGroups=[...sortedUnits.map((unit,index)=>({id:unit.id,label:`Unidad ${index+1}`,title:unit.title,sessions:registeredSessions.filter((session)=>session.moduleId===unit.id)})).filter((group)=>group.sessions.length),...(unassignedRegistered.length?[{id:"unassigned",label:"Sin unidad",title:"Clases sin unidad asignada",sessions:unassignedRegistered}]:[])];
+  return <div className="teacher-attendance-picker">
+    <label><span className="sr-only">Seleccionar clase para registrar asistencia</span><select aria-label="Seleccionar clase para registrar asistencia" value={selectedSessionId} onChange={(event)=>setSelectedSessionId(event.target.value)}><option value="">Selecciona una clase</option>{sortedUnits.map((unit,index)=>{const unitSessions=sessions.filter((session)=>session.moduleId===unit.id);return unitSessions.length?<optgroup key={unit.id} label={`Unidad ${index+1} · ${unit.title}`}>{unitSessions.map((session)=><option key={session.id} value={session.id}>{session.title} · {attendanceDateFormatter.format(new Date(session.startsAt))}</option>)}</optgroup>:null})}{sessions.some((session)=>!session.moduleId)?<optgroup label="Sin unidad asignada">{sessions.filter((session)=>!session.moduleId).map((session)=><option key={session.id} value={session.id}>{session.title} · {attendanceDateFormatter.format(new Date(session.startsAt))}</option>)}</optgroup>:null}</select></label>
+    <CenteredModal triggerLabel="Abrir registro" triggerDisabled={!selectedSession} title="Listado de alumnos" description={selectedSession?`${selectedUnit?`Unidad ${selectedUnitNumber} · ${selectedUnit.title}`:"Sin unidad asignada"} · ${selectedSession.title}`:"Selecciona una clase"} variant="roster" headerIcon={<Users/>}>{selectedSession?<AttendanceRosterForm courseId={courseId} cohortId={cohortId} sessionId={selectedSession.id} sessionTitle={selectedSession.title} sessionStartsAt={selectedSession.startsAt} canEdit={selectedSession.canEdit} returnTo={`/instructor/groups/${cohortId}?tab=attendance&session=${selectedSession.id}`} students={students.map((student)=>({userId:student.userId,fullName:student.fullName,status:student.statuses[selectedSession.id]}))}/>:null}</CenteredModal>
+    {!sessions.length?<p className="module-empty">Todavía no hay clases programadas para registrar asistencia.</p>:null}
+    <section className="teacher-attendance-history" aria-labelledby="attendance-history-title"><header><span><small>Historial por unidad</small><h3 id="attendance-history-title">Asistencias registradas</h3></span><strong>{registeredSessions.length} {registeredSessions.length===1?"clase registrada":"clases registradas"}</strong></header>{historyGroups.length?<div className="teacher-attendance-history__units">{historyGroups.map((group,groupIndex)=><details key={group.id} open={groupIndex===0}><summary><span>{String(groupIndex+1).padStart(2,"0")}</span><div><small>{group.label}</small><strong>{group.title}</strong></div><em>{group.sessions.length} {group.sessions.length===1?"registro":"registros"}</em><b aria-hidden="true">⌄</b></summary><div className="teacher-attendance-history__list">{group.sessions.map((session)=>{const markedStudents=students.filter((student)=>Boolean(student.statuses[session.id]));return <article key={session.id}><span className="teacher-attendance-history__icon"><UserCheck/></span><div><h4>{session.title}</h4><p>{attendanceDateFormatter.format(new Date(session.startsAt))}</p><small>{markedStudents.length} de {students.length} estudiantes registrados</small></div><CenteredModal triggerLabel="Editar registro" title="Listado de alumnos" description={`${group.label} · ${group.title} · ${session.title}`} variant="roster" headerIcon={<Users/>}><AttendanceRosterForm courseId={courseId} cohortId={cohortId} sessionId={session.id} sessionTitle={session.title} sessionStartsAt={session.startsAt} canEdit={session.canEdit} returnTo={`/instructor/groups/${cohortId}?tab=attendance&session=${session.id}`} students={students.map((student)=>({userId:student.userId,fullName:student.fullName,status:student.statuses[session.id]}))}/></CenteredModal></article>})}</div></details>)}</div>:<p className="teacher-attendance-history__empty">Todavía no se ha guardado la asistencia de ninguna clase.</p>}</section>
+  </div>;
+}

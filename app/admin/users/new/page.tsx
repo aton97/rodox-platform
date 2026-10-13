@@ -1,0 +1,11 @@
+import { CirclePlus, GraduationCap, UserRound } from "lucide-react";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { AppShell, PageHeading } from "@/components/dashboard/app-shell";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { createPlatformAccount } from "../../actions";
+
+export default async function NewAdminUserPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  const notice = await searchParams; const supabase = await createServerSupabaseClient(); const { data: { user } } = await supabase.auth.getUser(); if (!user) redirect("/auth?next=/admin/users/new"); const { data: own } = await supabase.from("profiles").select("platform_role").eq("id", user.id).single(); if (own?.platform_role !== "admin") redirect("/learn/courses");
+  return <AppShell space="admin" userEmail={user.email}><main className="admin-page admin-workspace"><PageHeading section="Administración · Usuarios" title="Crear usuario" description="Registra una cuenta y define su perfil inicial." action={<Link className="button button--secondary" href="/admin/users">Cancelar</Link>}/>{notice.error ? <p className="studio-message">{notice.error}</p> : null}<section className="admin-form-card"><form action={createPlatformAccount} className="campus-form"><label>Nombre completo<input name="fullName" minLength={3} required/></label><label>Correo electrónico<input name="email" type="email" required/></label><label>Contraseña temporal<input name="password" type="password" minLength={8} required/></label><fieldset><legend>Perfil de acceso</legend><label className="role-choice"><input type="radio" name="role" value="member" defaultChecked/><span><GraduationCap/><strong>Estudiante</strong><small>Consulta únicamente sus cursos asignados.</small></span></label><label className="role-choice"><input type="radio" name="role" value="instructor"/><span><UserRound/><strong>Docente</strong><small>Gestiona aulas y contenido asignado.</small></span></label></fieldset><div className="admin-form-actions"><Link href="/admin/users">Cancelar</Link><button className="button"><CirclePlus/>Crear cuenta</button></div></form></section></main></AppShell>;
+}

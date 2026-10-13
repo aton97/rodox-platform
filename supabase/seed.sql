@@ -1,0 +1,1 @@
+-- RODOx does not seed personal data or fictional testimonials in Phase 1.
