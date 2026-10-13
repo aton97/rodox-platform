@@ -36,3 +36,5 @@ next-env.d.ts
 
 # Archivos locales de Supabase
 supabase/.temp/
+
+supabase/.branches/
