@@ -38,7 +38,10 @@ export default async function AdminCertificatesPage({ searchParams }: Props) {
     const key = `${certificate.user_id}:${certificate.cohort_id}`;
     if (certificate.cohort_id && !certificateMap.has(key)) certificateMap.set(key, certificate);
   }
-  const rows = memberRows.map((membership) => ({ membership, certificate: certificateMap.get(`${membership.user_id}:${membership.cohort_id}`) })).filter(({ membership, certificate }) => {
+  // Los certificados de estudiantes retirados siguen visibles para consultarlos o anularlos.
+  const activeKeys = new Set(memberRows.map((item) => `${item.user_id}:${item.cohort_id}`));
+  const withdrawnRows = [...certificateMap].filter(([key]) => !activeKeys.has(key)).map(([, item]) => ({ user_id: item.user_id, course_id: item.course_id, cohort_id: item.cohort_id }) as Membership);
+  const rows = [...memberRows, ...withdrawnRows].map((membership) => ({ membership, certificate: certificateMap.get(`${membership.user_id}:${membership.cohort_id}`) })).filter(({ membership, certificate }) => {
     const group = cohortMap.get(membership.cohort_id);
     const text = `${personMap.get(membership.user_id) ?? ""} ${courseMap.get(membership.course_id) ?? ""} ${group?.name ?? ""} ${certificate?.serial_number ?? ""}`.toLowerCase();
     const state = certificate?.status ?? "pending";
@@ -62,8 +65,8 @@ export default async function AdminCertificatesPage({ searchParams }: Props) {
       </form>
       {rows.length ? <div className="admin-table-wrap"><table className="admin-course-table certificate-table"><thead><tr><th><span className="sr-only">Seleccionar</span></th><th>Estudiante</th><th>Curso y grupo</th><th>Emisión</th><th>Código</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
         {rows.map(({ membership, certificate }) => { const group = cohortMap.get(membership.cohort_id); const state = certificate?.status ?? "pending"; return <tr key={`${membership.user_id}:${membership.cohort_id}`}>
-          <td><input aria-label={`Seleccionar a ${personMap.get(membership.user_id) ?? "estudiante"}`} form="bulk-certificates" name="certificateSelection" type="checkbox" value={`${membership.user_id}|${membership.course_id}|${membership.cohort_id}`} disabled={certificate?.status === "issued"} /></td>
-          <td><div className="certificate-student"><span><UserRound /></span><div><strong>{personMap.get(membership.user_id) ?? "Estudiante"}</strong><small>Matrícula activa</small></div></div></td>
+          <td><input aria-label={`Seleccionar a ${personMap.get(membership.user_id) ?? "estudiante"}`} form="bulk-certificates" name="certificateSelection" type="checkbox" value={`${membership.user_id}|${membership.course_id}|${membership.cohort_id}`} disabled={certificate?.status === "issued" || !activeKeys.has(`${membership.user_id}:${membership.cohort_id}`)} /></td>
+          <td><div className="certificate-student"><span><UserRound /></span><div><strong>{personMap.get(membership.user_id) ?? "Estudiante"}</strong><small>{activeKeys.has(`${membership.user_id}:${membership.cohort_id}`) ? "Matrícula activa" : "Matrícula retirada"}</small></div></div></td>
           <td><span className="admin-table-detail"><strong>{courseMap.get(membership.course_id) ?? "Curso"}</strong><small>{group?.name ?? "Grupo"}</small></span></td>
           <td>{certificate?.issued_at ? <time>{new Intl.DateTimeFormat("es-PE", { dateStyle: "medium", timeZone: "America/Lima" }).format(new Date(certificate.issued_at))}</time> : "Pendiente"}</td>
           <td><code className={certificate?.serial_number ? "" : "is-pending"}>{certificate?.serial_number ?? "Se asignará al emitir"}</code></td>

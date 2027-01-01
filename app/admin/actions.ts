@@ -473,33 +473,54 @@ export async function createPlatformAccount(formData: FormData) {
   redirect(`/admin/users?accountCreated=${profileLabel}`);
 }
 
+const enrollmentErrors: Record<string, string> = {
+  invalid: "La selección no es válida.",
+  closed: "El grupo está finalizado o cancelado y no admite matrículas.",
+  already_enrolled: "El estudiante ya está matriculado en este curso.",
+  full: "El grupo ya no tiene vacantes.",
+};
+
+function revalidateEnrollments(cohortId: string) {
+  for (const path of ["/admin/enrollments", "/admin/groups", "/admin/courses", "/admin/users", "/learn/courses", "/learn/calendar", `/admin/groups/${cohortId}`, `/instructor/groups/${cohortId}`]) revalidatePath(path);
+}
+
 export async function assignStudentToCohort(formData: FormData) {
-  await adminClient();
+  const { supabase } = await adminClient();
   const userId = String(formData.get("userId") ?? "");
   const cohortId = String(formData.get("cohortId") ?? "");
   const returnTo = groupReturnPath(formData, "/admin/enrollments/new");
   if (!userId || !cohortId) redirect(appendQuery(returnTo, "error=Selecciona+un+estudiante+y+un+grupo"));
-  const supabaseAdmin = createSupabaseAdminClient();
-  if (!supabaseAdmin) redirect(appendQuery(returnTo, "error=Falta+configurar+SUPABASE_SECRET_KEY"));
-  const [{ data: student }, { data: cohort }] = await Promise.all([
-    supabaseAdmin.from("profiles").select("id,platform_role").eq("id", userId).single(),
-    supabaseAdmin.from("cohorts").select("id,course_id,capacity,status").eq("id", cohortId).single(),
-  ]);
-  if (student?.platform_role !== "member" || !cohort) redirect(appendQuery(returnTo, "error=La+selección+no+es+válida"));
-  const { count } = await supabaseAdmin.from("cohort_memberships").select("id", { count: "exact", head: true }).eq("cohort_id", cohort.id).eq("status", "active");
-  if ((count ?? 0) >= cohort.capacity) redirect(appendQuery(returnTo, "error=El+grupo+ya+no+tiene+vacantes"));
-  const { data: membership, error: membershipError } = await supabaseAdmin.from("cohort_memberships").insert({ cohort_id: cohort.id, course_id: cohort.course_id, user_id: userId, status: "active" }).select("id").single();
-  if (membershipError) {
-    const duplicate = membershipError.code === "23505";
-    redirect(appendQuery(returnTo, `error=${duplicate ? "El+estudiante+ya+está+matriculado+en+este+curso" : "No+se+pudo+crear+la+matrícula"}`));
-  }
-  const { error: enrollmentError } = await supabaseAdmin.from("enrollments").upsert({ user_id: userId, course_id: cohort.course_id }, { onConflict: "user_id,course_id" });
-  if (enrollmentError) {
-    if (membership?.id) await supabaseAdmin.from("cohort_memberships").delete().eq("id", membership.id);
-    redirect(appendQuery(returnTo, "error=No+se+pudo+habilitar+el+acceso+al+curso"));
-  }
-  revalidatePath("/admin/enrollments"); revalidatePath("/learn/courses"); revalidatePath(returnTo.split("?")[0]);
-  redirect(returnTo.startsWith("/admin/groups/") ? appendQuery(returnTo, "saved=student") : `/admin/enrollments?enrolled=${cohort.status}`);
+  const { data: result, error } = await supabase.rpc("enroll_student", { target_user: userId, target_cohort: cohortId });
+  if (error) console.error("Student enrollment failed", { code: error.code, message: error.message, cohortId });
+  if (error || result !== "enrolled") redirect(appendQuery(returnTo, `error=${encodeURIComponent(enrollmentErrors[String(result)] ?? "No se pudo crear la matrícula.")}`));
+  revalidateEnrollments(cohortId);
+  redirect(returnTo.startsWith("/admin/groups/") ? appendQuery(returnTo, "saved=student") : "/admin/enrollments?enrolled=1");
+}
+
+export async function withdrawStudentFromCohort(formData: FormData) {
+  const { supabase } = await adminClient();
+  const membershipId = String(formData.get("membershipId") ?? "");
+  const cohortId = String(formData.get("cohortId") ?? "");
+  const returnTo = groupReturnPath(formData, "/admin/enrollments");
+  if (!membershipId || !cohortId) redirect(appendQuery(returnTo, "error=Selecciona+una+matrícula+válida"));
+  const { data: withdrawn, error } = await supabase.rpc("withdraw_student", { target_membership: membershipId });
+  if (error) console.error("Student withdrawal failed", { code: error.code, message: error.message, membershipId });
+  if (error) redirect(appendQuery(returnTo, "error=No+se+pudo+retirar+al+estudiante"));
+  if (!withdrawn) redirect(appendQuery(returnTo, "error=La+matrícula+ya+no+estaba+activa"));
+  revalidateEnrollments(cohortId);
+  redirect(appendQuery(returnTo, "saved=withdrawn"));
+}
+
+export async function removeInstructorFromCohort(formData: FormData) {
+  const { supabase } = await adminClient();
+  const assignmentId = String(formData.get("assignmentId") ?? "");
+  const cohortId = String(formData.get("cohortId") ?? "");
+  const returnTo = `/admin/groups/${encodeURIComponent(cohortId)}?tab=teachers`;
+  if (!assignmentId || !cohortId) redirect(appendQuery(returnTo, "error=Selecciona+un+docente+válido"));
+  const { data: removed, error } = await supabase.from("cohort_instructors").delete().eq("id", assignmentId).eq("cohort_id", cohortId).select("id");
+  if (error || !removed?.length) redirect(appendQuery(returnTo, "error=No+se+pudo+retirar+al+docente"));
+  revalidatePath("/admin/groups"); revalidatePath(`/admin/groups/${cohortId}`); revalidatePath(`/instructor/groups/${cohortId}`); revalidatePath("/instructor/courses");
+  redirect(appendQuery(returnTo, "saved=instructor-removed"));
 }
 
 export async function moderateCourse(formData: FormData) {

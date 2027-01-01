@@ -104,3 +104,58 @@ test("el certificado exige nota y asistencia mínimas", async () => {
   const relaxed = await query();
   assert.equal(relaxed.get(cases["nota insuficiente"][0]).eligible, true, "usa los mínimos de la plantilla del curso");
 });
+
+async function newCohort(course, { capacity = 20, status = "open" } = {}) {
+  return (await one("insert into public.cohorts(course_id, name, starts_at, ends_at, capacity, status) values ($1, 'Grupo', now() - interval '1 day', now() + interval '30 days', $2, $3) returning id", [course, capacity, status])).id;
+}
+const newCourse = async () => (await one("insert into public.courses(slug, title, summary, level, status, moderation_status) values ('curso-' || gen_random_uuid(), 'Curso', 'Resumen del curso de prueba', 'Básico', 'published', 'approved') returning id")).id;
+const enroll = async (user, cohort, by = admin) => (await as(by, "select public.enroll_student($1, $2) as result", [user, cohort]))[0].result;
+const membershipOf = (user, course) => one("select * from public.cohort_memberships where user_id = $1 and course_id = $2", [user, course]);
+const withdraw = async (membership, by = admin) => (await as(by, "select public.withdraw_student($1) as done", [membership]))[0].done;
+
+test("la matrícula respeta cupos y estado del grupo", async () => {
+  const course = await newCourse();
+  const cohort = await newCohort(course, { capacity: 1 });
+  const [first, second] = [await newUser(), await newUser()];
+  await assert.rejects(enroll(first, cohort, first), /Administrator access required/);
+  assert.equal(await enroll(first, cohort), "enrolled");
+  assert.equal(await enroll(first, cohort), "already_enrolled");
+  assert.equal(await enroll(second, cohort), "full");
+  assert.equal(await enroll(admin, cohort), "invalid", "solo se matriculan estudiantes");
+  for (const status of ["completed", "cancelled"]) assert.equal(await enroll(second, await newCohort(course, { status })), "closed");
+
+  const reserved = await newCohort(course, { capacity: 1 });
+  await db.query("insert into public.checkout_reservations(user_id, course_id, cohort_id) values ($1, $2, $3)", [await newUser(), course, reserved]);
+  assert.equal(await enroll(second, reserved), "full", "una plaza en proceso de pago cuenta como ocupada");
+});
+
+test("el retiro quita el acceso, conserva el historial y permite volver", async () => {
+  const course = await newCourse();
+  const cohort = await newCohort(course, { capacity: 1 });
+  const moduleId = (await one("insert into public.modules(course_id, title, position) values ($1, 'Unidad', 1) returning id", [course])).id;
+  await db.query("insert into public.lessons(course_id, module_id, title, position) values ($1, $2, 'Lección', 1)", [course, moduleId]);
+  const session = (await one("insert into public.live_sessions(course_id, cohort_id, title, starts_at, ends_at, meet_url) values ($1, $2, 'Clase', now() - interval '2 hours', now() - interval '1 hour', 'https://meet.google.com/abc') returning id", [course, cohort])).id;
+  const student = await newUser();
+  const lessons = async () => (await as(student, "select id from public.lessons where course_id = $1", [course])).length;
+
+  assert.equal(await enroll(student, cohort), "enrolled");
+  assert.equal(await lessons(), 1);
+  await db.query("insert into public.attendance_records(session_id, user_id, status, marked_by) values ($1, $2, 'present', $3)", [session, student, admin]);
+
+  const membership = (await membershipOf(student, course)).id;
+  await assert.rejects(withdraw(membership, student), /Administrator access required/);
+  assert.equal(await withdraw(membership), true);
+  assert.equal(await withdraw(membership), false, "no se retira dos veces");
+  assert.equal((await membershipOf(student, course)).status, "cancelled");
+  assert.equal(await lessons(), 0, "ya no lee las lecciones");
+  await assert.rejects(as(student, "insert into public.enrollments(user_id, course_id) values ($1, $2)", [student, course]), /permission denied/);
+  assert.equal((await one("select count(*)::int as n from public.attendance_records where user_id = $1", [student])).n, 1);
+
+  assert.equal(await enroll(await newUser(), cohort), "enrolled", "la vacante queda libre");
+  assert.equal(await enroll(student, cohort), "full");
+  const other = await newCohort(course);
+  assert.equal(await enroll(student, other), "enrolled", "puede volver en otro grupo");
+  const back = await membershipOf(student, course);
+  assert.deepEqual([back.cohort_id, back.status], [other, "active"]);
+  assert.equal(await lessons(), 1);
+});

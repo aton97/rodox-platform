@@ -24,6 +24,7 @@ export default async function AdminCourseSetupPage({ params, searchParams }: Pro
   if (profile?.platform_role !== "admin") redirect("/learn/courses");
   const { data: course, error: courseError } = await supabase.from("courses")
     .select("id,title,summary,level,moderation_status,instructor_id,modules(id,title,position,lessons(id,title,position)),cohorts(id,name,status,capacity,starts_at,ends_at,cohort_memberships(count),live_sessions(id,title,starts_at,ends_at))")
+    .eq("cohorts.cohort_memberships.status", "active")
     .eq("id", courseId)
     .order("position", { referencedTable: "modules" })
     .order("position", { referencedTable: "modules.lessons" })

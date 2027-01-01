@@ -19,7 +19,7 @@ export default async function AdminUsersPage({ searchParams }: Props) {
   if (profilesError) { console.error("Admin users query failed", profilesError); throw new Error("No se pudo cargar el directorio de usuarios."); }
   const profiles = (data ?? []) as Profile[];
   const profileIds = profiles.map((profile) => profile.id);
-  const { data: memberships, error: membershipsError } = profileIds.length ? await supabase.from("cohort_memberships").select("user_id").in("user_id", profileIds) : { data: [], error: null };
+  const { data: memberships, error: membershipsError } = profileIds.length ? await supabase.from("cohort_memberships").select("user_id").eq("status", "active").in("user_id", profileIds) : { data: [], error: null };
   if (membershipsError) { console.error("Admin user memberships query failed", membershipsError); throw new Error("No se pudo cargar el conteo de grupos de los usuarios."); }
   const membershipCount = new Map<string, number>();
   for (const membership of memberships ?? []) membershipCount.set(membership.user_id, (membershipCount.get(membership.user_id) ?? 0) + 1);

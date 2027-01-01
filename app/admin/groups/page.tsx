@@ -28,7 +28,7 @@ export default async function AdminGroupsPage({ searchParams }: Props) {
   if (!user) redirect("/auth?next=/admin/groups");
   const { data: profile } = await supabase.from("profiles").select("platform_role").eq("id", user.id).single();
   if (profile?.platform_role !== "admin") redirect("/learn/courses");
-  let query = supabase.from("cohorts").select("id,course_id,name,period,section,schedule_text,status,starts_at,ends_at,capacity,courses(title),cohort_memberships(count)").order("starts_at", { ascending: false });
+  let query = supabase.from("cohorts").select("id,course_id,name,period,section,schedule_text,status,starts_at,ends_at,capacity,courses(title),cohort_memberships(count)").eq("cohort_memberships.status", "active").order("starts_at", { ascending: false });
   if (filters.status) query = query.eq("status", filters.status);
   const { data, error } = await query;
   if (error) throw new Error(`No se pudieron cargar los grupos: ${error.message}`);

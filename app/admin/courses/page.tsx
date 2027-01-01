@@ -39,6 +39,7 @@ export default async function AdminCoursesPage({ searchParams }: Props) {
 
   let query = supabase.from("courses")
     .select("id,title,summary,level,moderation_status,created_at,modules(count),lessons(count),cohorts(id,cohort_memberships(count))")
+    .eq("cohorts.cohort_memberships.status", "active")
     .order("created_at", { ascending: false });
   if (filters.q?.trim()) query = query.ilike("title", `%${filters.q.trim()}%`);
   if (filters.status && filters.status !== "all") query = query.eq("moderation_status", filters.status);

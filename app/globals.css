@@ -2000,7 +2000,13 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .admin-enrollments-page .admin-table-wrap{overflow:auto;border:1px solid #cbdbe8;border-radius:14px;background:#fff;box-shadow:0 11px 28px rgba(21,57,94,.05)}
 .admin-enrollments-table{min-width:920px;table-layout:fixed;color:#294966;font-size:.82rem}
 .admin-enrollments-table .admin-enrollments-col-student{width:28%}
-.admin-enrollments-table .admin-enrollments-col-status{width:14%}
+.admin-enrollments-table .admin-enrollments-col-status{width:12%}
+.admin-enrollments-table .admin-enrollments-col-action{width:15%}
+.admin-people-list article:has(.admin-withdraw){grid-template-columns:38px 1fr auto auto}
+.admin-withdraw>.button{gap:7px;min-height:38px;padding:0 13px;color:#a12a2a;border:1px solid #dfb4b4;background:#fff;box-shadow:none;font-size:.72rem}
+.admin-withdraw>.button:hover{color:#fff;border-color:#a12a2a;background:#a12a2a}
+.admin-withdraw>.button svg{width:16px;height:16px}
+@media(max-width:560px){.admin-people-list article:has(.admin-withdraw){grid-template-columns:38px 1fr}.admin-people-list .admin-withdraw{grid-column:2}}
 .admin-enrollments-page .admin-enrollments-table th{height:58px;padding:14px 22px;color:#405b80;background:#f2f7fd;font-size:.73rem;font-weight:820;text-transform:uppercase;letter-spacing:.035em}
 .admin-enrollments-page .admin-enrollments-table td{display:table-cell;height:96px;padding:16px 22px;border-color:#dce6ee;color:#183958;font-size:.82rem;vertical-align:middle}
 .admin-enrollment-identity{display:grid;grid-template-columns:54px minmax(0,1fr);gap:15px;align-items:center}
