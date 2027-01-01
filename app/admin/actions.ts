@@ -131,6 +131,36 @@ export async function publishAdminCourse(formData: FormData) {
   redirect(`/admin/courses/${courseId}?saved=publication`);
 }
 
+export async function updateAdminCourse(formData: FormData) {
+  const { supabase } = await adminClient();
+  const courseId = String(formData.get("courseId") ?? "");
+  if (!/^[0-9a-f-]{36}$/i.test(courseId)) redirect("/admin/courses?error=Curso+inválido");
+  const title = String(formData.get("title") ?? "").trim();
+  const summary = String(formData.get("summary") ?? "").trim();
+  const level = String(formData.get("level") ?? "");
+  const price = requiredNumber(formData, "price", 0, 100000);
+  const listPrice = requiredNumber(formData, "listPrice", 0, 100000);
+  const fail = (message: string): never => redirect(`/admin/courses/${courseId}?error=${encodeURIComponent(message)}`);
+  if (title.length < 5 || title.length > 140 || summary.length < 20 || summary.length > 600 || !["Básico", "Intermedio", "Avanzado"].includes(level)) fail("Revisa el título, la descripción y el nivel del curso.");
+  if (price === null || listPrice === null) return fail("Ingresa un precio válido.");
+  if (listPrice && (!price || listPrice <= price)) fail("El precio regular debe ser mayor que el precio actual.");
+  const { data, error } = await supabase.from("courses").update({ title, summary, level, price_cents: Math.round(price * 100), list_price_cents: listPrice ? Math.round(listPrice * 100) : null, currency: "PEN" }).eq("id", courseId).select("id");
+  if (error) console.error("Admin course update failed", { code: error.code, message: error.message, courseId });
+  if (error || !data.length) fail("No se pudo guardar la ficha del curso.");
+  revalidatePath("/admin/courses"); revalidatePath(`/admin/courses/${courseId}`); revalidatePath("/learn/courses");
+  redirect(`/admin/courses/${courseId}?saved=course`);
+}
+
+export async function hideAdminCourse(formData: FormData) {
+  const { supabase } = await adminClient();
+  const courseId = String(formData.get("courseId") ?? "");
+  if (!/^[0-9a-f-]{36}$/i.test(courseId)) redirect("/admin/courses?error=Curso+inválido");
+  const { data, error } = await supabase.from("courses").update({ status: "draft", moderation_status: "not_submitted", moderation_note: "", reviewed_at: null, reviewed_by: null }).eq("id", courseId).select("id");
+  if (error || !data.length) redirect(`/admin/courses/${courseId}?error=${encodeURIComponent("No se pudo ocultar el curso.")}`);
+  revalidatePath("/admin/courses"); revalidatePath(`/admin/courses/${courseId}`);
+  redirect(`/admin/courses/${courseId}?saved=hidden`);
+}
+
 export async function createAdminModule(formData: FormData) {
   const { supabase } = await adminClient();
   const courseId = String(formData.get("courseId") ?? "");

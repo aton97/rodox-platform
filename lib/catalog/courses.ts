@@ -1,99 +1,58 @@
-import { BarChart3, Bot, Code2, Database, GitBranch, Terminal, type LucideIcon } from "lucide-react";
+import { BarChart3, BookOpen, Bot, Code2, Database, GitBranch, Terminal, type LucideIcon } from "lucide-react";
 
-export type CourseCategory = "Programación" | "Datos" | "Herramientas" | "Analítica" | "Inteligencia artificial" | "Desarrollo";
-export type CourseLevel = "Básico" | "Intermedio";
-export type CourseFormat = "Curso en vivo" | "Taller en vivo";
-
-export type CatalogCourse = {
+export type PublicGroup = { name: string; schedule: string; starts_at: string; ends_at: string; seats_left: number; teacher: string | null };
+export type PublicModule = { title: string; description: string; lessons: string[] };
+export type PublicCourse = {
   slug: string;
   title: string;
-  category: CourseCategory;
-  level: CourseLevel;
-  format: CourseFormat;
   summary: string;
-  outcome: string;
-  skills: string[];
-  icon: LucideIcon;
-  accent: "blue" | "cyan" | "green" | "amber";
-  featured?: boolean;
+  level: string;
+  price_cents: number;
+  list_price_cents: number | null;
+  currency: string;
+  academic_hours: number;
+  modules: PublicModule[];
+  groups: PublicGroup[];
 };
 
-export const catalogCourses: CatalogCourse[] = [
-  {
-    slug: "python-desde-cero",
-    title: "Python desde cero",
-    category: "Programación",
-    level: "Básico",
-    format: "Curso en vivo",
-    summary: "Aprende los fundamentos de programación resolviendo problemas reales paso a paso.",
-    outcome: "Construirás tu primer proyecto funcional con Python.",
-    skills: ["Python", "Lógica", "Funciones"],
-    icon: Terminal,
-    accent: "blue",
-    featured: true,
-  },
-  {
-    slug: "sql-bases-de-datos",
-    title: "SQL y Bases de Datos",
-    category: "Datos",
-    level: "Básico",
-    format: "Curso en vivo",
-    summary: "Entiende cómo se organiza la información y aprende a consultarla con criterio.",
-    outcome: "Diseñarás y consultarás una base de datos relacional.",
-    skills: ["SQL", "PostgreSQL", "Modelado"],
-    icon: Database,
-    accent: "cyan",
-    featured: true,
-  },
-  {
-    slug: "git-github",
-    title: "Git & GitHub",
-    category: "Herramientas",
-    level: "Básico",
-    format: "Taller en vivo",
-    summary: "Domina el flujo de trabajo que usan los equipos para construir software juntos.",
-    outcome: "Publicarás un proyecto con historial y colaboración real.",
-    skills: ["Git", "GitHub", "Colaboración"],
-    icon: GitBranch,
-    accent: "green",
-  },
-  {
-    slug: "power-bi-practico",
-    title: "Power BI práctico",
-    category: "Analítica",
-    level: "Básico",
-    format: "Curso en vivo",
-    summary: "Convierte datos dispersos en decisiones claras mediante visualizaciones útiles.",
-    outcome: "Crearás un dashboard listo para presentar.",
-    skills: ["Power BI", "DAX", "Storytelling"],
-    icon: BarChart3,
-    accent: "amber",
-  },
-  {
-    slug: "ia-aplicada",
-    title: "IA aplicada",
-    category: "Inteligencia artificial",
-    level: "Intermedio",
-    format: "Taller en vivo",
-    summary: "Pasa de probar herramientas de IA a integrarlas en un flujo de trabajo concreto.",
-    outcome: "Construirás una solución pequeña asistida por IA.",
-    skills: ["IA generativa", "Prompts", "Automatización"],
-    icon: Bot,
-    accent: "blue",
-    featured: true,
-  },
-  {
-    slug: "desarrollo-web",
-    title: "Desarrollo Web",
-    category: "Desarrollo",
-    level: "Básico",
-    format: "Curso en vivo",
-    summary: "Comprende la web desde sus bases y crea una experiencia responsive desde cero.",
-    outcome: "Publicarás una interfaz web adaptable y accesible.",
-    skills: ["HTML", "CSS", "JavaScript"],
-    icon: Code2,
-    accent: "cyan",
-  },
-];
+type Theme = { matches: RegExp; category: string; icon: LucideIcon; accent: "blue" | "cyan" | "green" | "amber"; hero: string; photo: string };
 
-export const categories = ["Todos", ...new Set(catalogCourses.map((course) => course.category))];
+// Imagen, color y categoría según el tema del curso.
+const themes: Theme[] = [
+  { matches: /python/, category: "Programación", icon: Terminal, accent: "blue", hero: "/images/course-heroes/python-desde-cero.png", photo: "/images/live/course-python.png" },
+  { matches: /power-?bi/, category: "Analítica", icon: BarChart3, accent: "amber", hero: "/images/course-heroes/power-bi-practico.png", photo: "/images/course-heroes/power-bi-practico.png" },
+  { matches: /sql|bases?-de-datos/, category: "Datos", icon: Database, accent: "cyan", hero: "/images/course-heroes/sql-bases-de-datos.png", photo: "/images/live/course-sql.png" },
+  { matches: /git/, category: "Herramientas", icon: GitBranch, accent: "green", hero: "/images/course-heroes/git-github.png", photo: "/images/live/course-git.png" },
+  { matches: /(^|-)ia(-|$)|inteligencia-artificial/, category: "Inteligencia artificial", icon: Bot, accent: "blue", hero: "/images/course-heroes/ia-aplicada.png", photo: "/images/course-heroes/ia-aplicada.png" },
+  { matches: /(^|-)web(-|$)|html|javascript/, category: "Desarrollo", icon: Code2, accent: "cyan", hero: "/images/course-heroes/desarrollo-web.png", photo: "/images/course-heroes/desarrollo-web.png" },
+];
+const defaultTheme: Theme = { matches: /$/, category: "Tecnología", icon: BookOpen, accent: "blue", hero: "/images/live/hero-live-python.png", photo: "/images/live/hero-live-python.png" };
+
+const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-");
+
+export function courseTheme(course: Pick<PublicCourse, "slug" | "title">): Theme {
+  const text = `${normalize(course.title)}-${course.slug}`;
+  return themes.find((theme) => theme.matches.test(text)) ?? defaultTheme;
+}
+
+const lima = { timeZone: "America/Lima" } as const;
+export const formatStart = (value: string) => new Intl.DateTimeFormat("es-PE", { day: "numeric", month: "long", ...lima }).format(new Date(value));
+export const formatRange = (group: PublicGroup) => `${formatStart(group.starts_at)} al ${new Intl.DateTimeFormat("es-PE", { day: "numeric", month: "long", year: "numeric", ...lima }).format(new Date(group.ends_at))}`;
+
+export function formatPrice(cents: number, currency: string) {
+  const amount = new Intl.NumberFormat("es-PE", { minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 }).format(cents / 100);
+  return `${currency === "PEN" ? "S/" : currency} ${amount}`;
+}
+
+export function groupAvailability(group: PublicGroup | undefined) {
+  if (!group) return "Próximamente";
+  if (group.seats_left === 0) return "Grupo completo";
+  return `${group.seats_left} ${group.seats_left === 1 ? "vacante" : "vacantes"}`;
+}
+
+/** Primero los cursos con un grupo abierto, del inicio más cercano al más lejano. */
+export function byNextStart(a: PublicCourse, b: PublicCourse) {
+  const start = (course: PublicCourse) => course.groups[0] ? new Date(course.groups[0].starts_at).getTime() : Infinity;
+  const [first, second] = [start(a), start(b)];
+  return first === second ? a.title.localeCompare(b.title, "es") : first - second;
+}

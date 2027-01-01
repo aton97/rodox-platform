@@ -1,9 +1,10 @@
-import { BookOpen, CalendarDays, CheckCircle2, ChevronDown, CirclePlus, Clock3, FilePlus2, Layers3, Users, Video } from "lucide-react";
+import { BookOpen, CalendarDays, CheckCircle2, ChevronDown, CirclePlus, Clock3, ExternalLink, EyeOff, FilePlus2, Layers3, Pencil, Users, Video } from "lucide-react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { createAdminCohort, createAdminLesson, createAdminLiveSession, createAdminModule, publishAdminCourse } from "@/app/admin/actions";
+import { createAdminCohort, createAdminLesson, createAdminLiveSession, createAdminModule, hideAdminCourse, publishAdminCourse, updateAdminCourse } from "@/app/admin/actions";
 import { AppShell } from "@/components/dashboard/app-shell";
 import { CenteredModal } from "@/components/ui/centered-modal";
+import { formatPrice } from "@/lib/catalog/courses";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 type Props = { params: Promise<{ courseId: string }>; searchParams: Promise<{ error?: string; saved?: string; created?: string; tab?: string }> };
@@ -23,7 +24,7 @@ export default async function AdminCourseSetupPage({ params, searchParams }: Pro
   const { data: profile } = await supabase.from("profiles").select("platform_role").eq("id", user.id).single();
   if (profile?.platform_role !== "admin") redirect("/learn/courses");
   const { data: course, error: courseError } = await supabase.from("courses")
-    .select("id,title,summary,level,moderation_status,instructor_id,modules(id,title,position,lessons(id,title,position)),cohorts(id,name,status,capacity,starts_at,ends_at,cohort_memberships(count),live_sessions(id,title,starts_at,ends_at))")
+    .select("id,slug,title,summary,level,price_cents,list_price_cents,moderation_status,instructor_id,modules(id,title,position,lessons(id,title,position)),cohorts(id,name,status,capacity,starts_at,ends_at,cohort_memberships(count),live_sessions(id,title,starts_at,ends_at))")
     .eq("cohorts.cohort_memberships.status", "active")
     .eq("id", courseId)
     .order("position", { referencedTable: "modules" })
@@ -39,7 +40,8 @@ export default async function AdminCourseSetupPage({ params, searchParams }: Pro
   return <AppShell space="admin" userEmail={user.email}><main className="admin-page admin-course-editor">
     <section className="admin-course-hero">
       <div className="admin-course-hero__crumbs"><Link href="/admin/courses">Cursos</Link><span>/</span><span>{course.title}</span></div>
-      <div className="admin-course-hero__body"><span className="admin-course-symbol"><BookOpen/></span><div><h1>{course.title}</h1><p>{course.summary}</p><small>{course.level}</small><b className={`admin-status admin-status--${course.moderation_status}`}>{statusText(course.moderation_status)}</b></div>{course.moderation_status!=="approved"?<form action={publishAdminCourse} className="admin-course-publish"><input type="hidden" name="courseId" value={course.id}/><button className="button" type="submit">Publicar curso</button><small>Habilita su visualización para estudiantes matriculados.</small></form>:<span className="admin-course-published"><CheckCircle2/>Curso publicado</span>}</div>
+      <div className="admin-course-hero__body"><span className="admin-course-symbol"><BookOpen/></span><div><h1>{course.title}</h1><p>{course.summary}</p><small>{course.level} · {course.price_cents ? formatPrice(course.price_cents, "PEN") : "Precio sin definir"}</small><b className={`admin-status admin-status--${course.moderation_status}`}>{statusText(course.moderation_status)}</b></div>{course.moderation_status!=="approved"?<form action={publishAdminCourse} className="admin-course-publish"><input type="hidden" name="courseId" value={course.id}/><button className="button" type="submit">Publicar curso</button><small>Lo muestra en la web pública con sus grupos en inscripción.</small></form>:<form action={hideAdminCourse} className="admin-course-publish"><input type="hidden" name="courseId" value={course.id}/><span className="admin-course-published"><CheckCircle2/>Curso publicado</span><button className="admin-course-link" type="submit"><EyeOff/>Ocultar de la web</button></form>}</div>
+      <div className="admin-course-hero__tools"><CenteredModal triggerLabel="Editar ficha y precio" triggerIcon={<Pencil/>} title="Editar ficha del curso" description="Estos datos aparecen en la web pública y en el aula." closeLabel="Cerrar edición del curso" headerIcon={<BookOpen/>}><form className="teacher-modal-form admin-program-modal-form" action={updateAdminCourse}><input type="hidden" name="courseId" value={course.id}/><label className="teacher-modal-form__wide">Título<input name="title" defaultValue={course.title} required minLength={5} maxLength={140}/></label><label className="teacher-modal-form__wide">Descripción<textarea name="summary" rows={4} defaultValue={course.summary} required minLength={20} maxLength={600}/></label><label>Nivel<select name="level" defaultValue={course.level}><option>Básico</option><option>Intermedio</option><option>Avanzado</option></select></label><label>Precio (S/)<input name="price" type="number" min={0} max={100000} step="0.01" defaultValue={course.price_cents ? course.price_cents / 100 : ""} placeholder="Vacío: «Consulta el precio»"/></label><label className="teacher-modal-form__wide">Precio regular (S/), opcional<input name="listPrice" type="number" min={0} max={100000} step="0.01" defaultValue={course.list_price_cents ? course.list_price_cents / 100 : ""} placeholder="Se muestra tachado junto al precio"/></label><footer><button type="button" data-modal-close className="button button--secondary">Cancelar</button><button className="button" type="submit"><Pencil/>Guardar ficha</button></footer></form></CenteredModal>{course.moderation_status === "approved" ? <Link className="admin-course-link" href={`/courses/${course.slug}`} target="_blank"><ExternalLink/>Ver en la web</Link> : null}</div>
     </section>
 
     <nav className="admin-course-tabs" aria-label="Secciones del curso">

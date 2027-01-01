@@ -2132,3 +2132,16 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .admin-settings-security aside p{margin:3px 0 0;color:#5e7f71;font-size:.66rem;line-height:1.45}
 @media(max-width:1050px){.admin-settings-layout{grid-template-columns:1fr}.admin-settings-tabs{grid-template-columns:repeat(5,minmax(0,1fr));overflow-x:auto}.admin-settings-tabs a{grid-template-columns:1fr;justify-items:center;text-align:center}.admin-settings-tabs a>div{justify-items:center}.admin-settings-tabs small{display:none}.admin-settings-tabs a.is-active{box-shadow:inset 0 -3px #1672df}}
 @media(max-width:700px){.admin-settings-page{padding:16px 12px 30px!important}.admin-settings-tabs{grid-template-columns:repeat(5,minmax(82px,1fr));padding:7px}.admin-settings-tabs a{min-height:58px;padding:8px}.admin-settings-tabs a>span{width:34px;height:34px}.admin-settings-tabs strong{font-size:.68rem}.admin-settings-panel>header{grid-template-columns:46px minmax(0,1fr);gap:11px;padding:18px 16px}.admin-settings-panel>header>span{width:44px;height:44px}.admin-settings-panel h2{font-size:1.1rem}.admin-settings-form,.admin-settings-security{padding:18px 15px}.admin-settings-form--two-columns,.admin-settings-notifications{grid-template-columns:1fr}.admin-settings-field--wide{grid-column:auto}.admin-settings-actions{margin:2px -15px -18px;padding:14px 15px}.admin-settings-actions .button{width:100%}.admin-settings-security article{grid-template-columns:42px minmax(0,1fr)}.admin-settings-security article>span{width:40px;height:40px}.admin-settings-security article>svg,.admin-settings-security article>.button{grid-column:1/-1}.admin-settings-security article>.button{width:100%;justify-content:center}}
+.live-courses__empty,.course-dates-empty{margin:28px 0 0;padding:22px 24px;border:1px solid #cbdbe8;border-radius:14px;color:#48667f;background:#fff}
+.live-courses__empty a:not(.button){color:#146be0;font-weight:700}
+.course-dates-empty{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between}
+.admin-course-hero__tools{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:16px}
+.admin-course-link{display:inline-flex;gap:7px;align-items:center;min-height:38px;padding:0 12px;border:1px solid rgba(255,255,255,.35);border-radius:9px;color:#fff;background:transparent;font:inherit;font-size:.72rem;font-weight:700;cursor:pointer}
+.admin-course-link:hover{background:rgba(255,255,255,.14)}
+.admin-course-link svg{width:16px;height:16px}
+.admin-leads-message{max-width:320px;white-space:pre-wrap;overflow-wrap:anywhere}
+.waitlist-grid h2,.waitlist .profile-selector legend{color:#f2f6fb}
+.course-date-list article>b.is-full{color:#6b5a33;background:#f6efdc}.course-date-list article>b.is-full i{background:#b98a2c}
+.course-date-cta svg{flex:none;width:18px;height:18px;color:inherit}
+@media(max-width:660px){.course-certificate>.container{grid-template-columns:minmax(0,1fr)}.certificate-preview{zoom:.55}}
+@media(max-width:360px){.certificate-preview{zoom:.47}}

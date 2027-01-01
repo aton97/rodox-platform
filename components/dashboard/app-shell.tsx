@@ -1,6 +1,6 @@
 "use client";
 
-import { BadgeCheck, BookOpen, CalendarDays, CircleHelp, ClipboardCheck, GraduationCap, Layers3, LogOut, Menu, Settings, UserCheck, Users, Video, X } from "lucide-react";
+import { BadgeCheck, BookOpen, CalendarDays, CircleHelp, ClipboardCheck, GraduationCap, Inbox, Layers3, LogOut, Menu, Settings, UserCheck, Users, Video, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -46,6 +46,7 @@ const navigation: Record<Space, NavGroup[]> = {
       { href: "/admin/classes", label: "Clases", icon: Video },
       { href: "/admin/users", label: "Usuarios", icon: Users },
       { href: "/admin/enrollments", label: "Matrículas", icon: GraduationCap },
+      { href: "/admin/leads", label: "Interesados", icon: Inbox },
       { href: "/admin/activities", label: "Actividades", icon: ClipboardCheck },
       { href: "/admin/attendance", label: "Asistencia", icon: UserCheck },
       { href: "/admin/certificates", label: "Certificados", icon: BadgeCheck },

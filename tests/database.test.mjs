@@ -159,3 +159,48 @@ test("el retiro quita el acceso, conserva el historial y permite volver", async 
   assert.deepEqual([back.cohort_id, back.status], [other, "active"]);
   assert.equal(await lessons(), 1);
 });
+
+async function asVisitor(sql, params = []) {
+  await db.exec("begin; set local role anon");
+  try { return (await db.query(sql, params)).rows; } finally { await db.exec("rollback"); }
+}
+
+test("la web pública muestra solo cursos publicados y grupos en inscripción", async () => {
+  const course = await newCourse();
+  await db.query("update public.courses set title = 'Visible', price_cents = 6000, list_price_cents = 10000 where id = $1", [course]);
+  const draft = await newCourse();
+  await as(admin, "update public.courses set title = 'Oculto', status = 'draft' where id = $1", [draft]);
+  const open = await newCohort(course, { capacity: 3 });
+  await newCohort(course, { status: "draft" });
+  await newCohort(course, { status: "completed" });
+  await db.query("insert into public.cohorts(course_id, name, starts_at, ends_at, capacity, status) values ($1, 'Vencido', now() - interval '9 days', now() - interval '1 day', 5, 'open')", [course]);
+  const teacher = await newUser();
+  await db.query("update public.profiles set full_name = 'Docente Uno', platform_role = 'instructor' where id = $1", [teacher]);
+  await db.query("insert into public.cohort_instructors(cohort_id, user_id, assignment_role) values ($1, $2, 'primary')", [open, teacher]);
+  const [active, withdrawn] = [await newUser(), await newUser()];
+  await enroll(active, open);
+  await enroll(withdrawn, open);
+  await withdraw((await membershipOf(withdrawn, course)).id);
+
+  const catalog = (await asVisitor("select public.public_catalog() as data"))[0].data;
+  assert.equal(catalog.some((item) => item.title === "Oculto"), false);
+  const shown = catalog.find((item) => item.title === "Visible");
+  assert.deepEqual([shown.price_cents, shown.list_price_cents, shown.academic_hours], [6000, 10000, 16]);
+  assert.equal(shown.groups.length, 1);
+  assert.deepEqual([shown.groups[0].seats_left, shown.groups[0].teacher], [2, "Docente Uno"]);
+  const text = JSON.stringify(catalog);
+  for (const id of [course, open, teacher, active]) assert.equal(text.includes(id), false, "no expone identificadores");
+
+  for (const table of ["courses", "cohorts", "profiles", "interest_leads"]) await assert.rejects(asVisitor(`select * from public.${table}`), /permission denied/);
+  await assert.rejects(as(withdrawn, "select public.join_open_cohort($1)", [open]), /permission denied/, "nadie se matricula solo en un curso sin precio");
+  await assert.rejects(db.query("update public.courses set list_price_cents = 5000 where id = $1", [course]), /courses_list_price_check/);
+});
+
+test("cualquiera envía el formulario y solo administración lo lee", async () => {
+  const insert = "insert into public.interest_leads(full_name, email, profile_type, source) values ('Ana Pérez', 'ana@example.com', 'learner', 'landing')";
+  await asVisitor(insert);
+  const member = await newUser();
+  await as(member, insert);
+  assert.equal((await as(member, "select * from public.interest_leads")).length, 0);
+  assert.equal((await as(admin, "select * from public.interest_leads")).length, 1);
+});

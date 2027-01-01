@@ -5,10 +5,11 @@ import { cloneElement, FormEvent, useEffect, useState } from "react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { interestLeadSchema, type InterestLeadInput } from "@/lib/validations/interest-lead";
 
-const initial: InterestLeadInput = { full_name: "", email: "", whatsapp: "", profile_type: "learner", interests: "", message: "" };
+const empty: InterestLeadInput = { full_name: "", email: "", whatsapp: "", profile_type: "learner", interests: "", message: "" };
 type Status = "idle" | "loading" | "success" | "error";
 
-export function InterestForm() {
+export function InterestForm({ course = "" }: { course?: string }) {
+  const initial = { ...empty, interests: course };
   const [form, setForm] = useState(initial);
   const [status, setStatus] = useState<Status>("idle");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -58,9 +59,9 @@ export function InterestForm() {
       <Field label={form.profile_type === "learner" ? "¿Qué te interesa aprender?" : "¿Qué te interesa enseñar?"} error={errors.interests}><input maxLength={300} placeholder="Ej. Python, SQL, desarrollo web" value={form.interests} onChange={(e) => update("interests", e.target.value)} /></Field>
       <Field wide label="Mensaje opcional" error={errors.message}><textarea rows={4} maxLength={1000} placeholder="Cuéntanos un poco sobre ti..." value={form.message} onChange={(e) => update("message", e.target.value)} /></Field>
     </div>
-    <button className="button form-submit" type="submit" disabled={status === "loading"}>{status === "loading" ? <><LoaderCircle className="spin" size={18} /> Enviando...</> : "Recibir próximas fechas"}</button>
-    <p className="form-note">Sin spam. Solo novedades importantes sobre el lanzamiento.</p>
-    <div aria-live="polite">{status === "success" && <p className="form-message success"><CheckCircle2 size={18} /> ¡Listo! Te avisaremos cuando publiquemos nuevas fechas.</p>}{status === "error" && <p className="form-message error">No pudimos registrar tu solicitud. Verifica que Supabase local esté iniciado e inténtalo nuevamente.</p>}</div>
+    <button className="button form-submit" type="submit" disabled={status === "loading"}>{status === "loading" ? <><LoaderCircle className="spin" size={18} /> Enviando...</> : course ? "Enviar solicitud" : "Recibir próximas fechas"}</button>
+    <p className="form-note">Sin spam. Solo te escribiremos sobre los cursos de RODOx.</p>
+    <div aria-live="polite">{status === "success" && <p className="form-message success"><CheckCircle2 size={18} /> {course ? "¡Listo! Recibimos tu solicitud y te escribiremos pronto." : "¡Listo! Te avisaremos cuando publiquemos nuevas fechas."}</p>}{status === "error" && <p className="form-message error">No pudimos registrar tu solicitud. Inténtalo nuevamente en unos minutos.</p>}</div>
   </form>;
 }
 

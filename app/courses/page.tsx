@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
-import { ArrowDown, CalendarDays, Radio, Users } from "lucide-react";
+import { ArrowDown, CalendarDays, Radio } from "lucide-react";
 import Image from "next/image";
 import { CatalogExplorer } from "@/components/catalog/catalog-explorer";
 import { Footer } from "@/components/layout/footer";
 import { Header } from "@/components/layout/header";
+import { formatStart } from "@/lib/catalog/courses";
+import { getPublicCourses } from "@/lib/catalog/public-courses";
 
 export const metadata: Metadata = {
   title: "Cursos online en vivo | RODOx",
@@ -11,7 +13,9 @@ export const metadata: Metadata = {
   alternates: { canonical: "/courses" },
 };
 
-export default function CoursesPage() {
+export default async function CoursesPage() {
+  const courses = await getPublicCourses();
+  const next = courses?.find((course) => course.groups.length);
   return (
     <>
       <Header />
@@ -29,13 +33,13 @@ export default function CoursesPage() {
               <Image src="/images/live/hero-live-python.png" alt="Docente de programación impartiendo una clase online en vivo" fill priority sizes="(max-width: 768px) 100vw, 48vw" />
               <div className="catalog-live-visual__shade" />
               <span className="catalog-live-visual__badge"><Radio/>Clase en vivo</span>
-              <div className="catalog-live-visual__info"><small>Próximo inicio</small><strong>Python desde cero</strong><p><CalendarDays/>26 de agosto · 7:00 p. m.</p><span><Users/>Vacantes limitadas</span></div>
+              {next ? <div className="catalog-live-visual__info"><small>Próximo inicio</small><strong>{next.title}</strong><p><CalendarDays/>{[formatStart(next.groups[0].starts_at), next.groups[0].schedule].filter(Boolean).join(" · ")}</p></div> : null}
             </aside>
           </div>
         </section>
 
         <div id="explorar" className="container catalog-content">
-          <CatalogExplorer />
+          {courses ? <CatalogExplorer courses={courses} /> : <div className="catalog-empty"><h3>No pudimos cargar los cursos.</h3><p>Inténtalo de nuevo en unos minutos.</p></div>}
         </div>
 
       </main>
