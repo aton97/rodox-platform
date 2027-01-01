@@ -1,13 +1,19 @@
-import { SectionTitle } from "@/components/ui/section-title";
+import styles from "./public.module.css";
 
-const faqs = [
-  ["¿Qué es RODOx?", "Una comunidad de aprendizaje tecnológico basada en experiencias prácticas y conocimiento compartido entre personas cercanas a la realidad universitaria."],
-  ["¿Quiénes pueden enseñar?", "Estudiantes avanzados, egresados y jóvenes profesionales con experiencia práctica y ganas de convertirla en una experiencia de aprendizaje clara."],
-  ["¿Quiénes pueden estudiar?", "Personas que quieren comenzar o fortalecer habilidades tecnológicas, sin necesidad de pertenecer a una universidad específica."],
-  ["¿Los cursos serán en vivo?", "Sí. Los cursos y talleres se dictan en directo, con fechas y horarios anunciados antes de cada apertura."],
-  ["¿Cómo puedo enterarme de los próximos cursos?", "Completa el formulario indicando si quieres aprender o enseñar. Te avisaremos cuando publiquemos nuevas fechas."],
+const general: [string, string][] = [
+  ["¿Necesito experiencia?", "Depende del curso. Los de nivel básico empiezan desde cero; el nivel aparece en cada ficha."],
+  ["¿Cuándo pago?", "Primero separas tu vacante. Te escribimos para confirmarla y ahí te explicamos cómo pagar."],
+  ["¿Qué pasa si falto a una clase?", "Puedes repasar con los materiales y la grabación, cuando el docente la publique en tu aula."],
+  ["¿Qué necesito para las clases?", "Una computadora y conexión a internet."],
+  ["¿Cómo obtengo el certificado?", "Debes alcanzar la nota y la asistencia mínimas del curso."],
 ];
 
-export function Faq() {
-  return <section className="section faq"><div className="container faq-grid"><SectionTitle eyebrow="Preguntas frecuentes" title="Lo esencial, antes de empezar." /><div>{faqs.map(([question, answer]) => <details key={question}><summary>{question}<span>+</span></summary><p>{answer}</p></details>)}</div></div></section>;
+export function Faq({ level }: { level?: string }) {
+  const questions = level
+    ? [["¿Necesito experiencia?", level === "Básico" ? "No. El curso empieza desde cero." : `Es un curso de nivel ${level.toLowerCase()}, así que conviene tener conocimientos previos del tema. Si tienes dudas, escríbenos.`], ...general.slice(1)]
+    : general;
+  return <section id="preguntas" className={`${styles.section} ${styles.ruled}`}><div className={`${styles.wrap} ${styles.split}`}>
+    <h2 className={styles.title}>Preguntas antes de inscribirte</h2>
+    <div className={styles.faq}>{questions.map(([question, answer], index) => <details key={question} open={index === 0}><summary>{question}</summary><p>{answer}</p></details>)}</div>
+  </div></section>;
 }

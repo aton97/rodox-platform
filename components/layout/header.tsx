@@ -4,13 +4,14 @@ import { Menu, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
+import styles from "@/components/landing/public.module.css";
 import { Logo } from "@/components/ui/logo";
 
 const links = [
   { key: "inicio", label: "Inicio", href: "/" },
   { key: "cursos", label: "Cursos", href: "/courses" },
-  { key: "quienes-somos", label: "Quiénes somos", href: "/#quienes-somos" },
-  { key: "experiencia", label: "Experiencia RODOx", href: "/#experiencia" },
+  { key: "como-funciona", label: "Cómo funciona", href: "/#como-funciona" },
+  { key: "preguntas", label: "Preguntas", href: "/#preguntas" },
 ] as const;
 
 export function Header() {
@@ -23,7 +24,7 @@ export function Header() {
       if (pathname.startsWith("/courses")) return setActiveSection("cursos");
       if (pathname !== "/") return setActiveSection("");
       const hash = window.location.hash.slice(1);
-      setActiveSection(hash === "quienes-somos" || hash === "experiencia" ? hash : "inicio");
+      setActiveSection(hash === "como-funciona" || hash === "preguntas" ? hash : "inicio");
     };
     updateActiveSection();
     window.addEventListener("hashchange", updateActiveSection);
@@ -35,28 +36,20 @@ export function Header() {
     setActiveSection(key);
   };
   const navigationLink = ({ key, label, href }: (typeof links)[number]) => href === "/" || href === "/courses"
-    ? <a key={href} className={activeSection === key ? "active" : ""} href={href} aria-current={activeSection === key ? "page" : undefined} onClick={() => handleNavigation(key)}>{label}</a>
-    : <Link key={href} className={activeSection === key ? "active" : ""} href={href} aria-current={activeSection === key ? "location" : undefined} scroll onClick={() => handleNavigation(key)}>{label}</Link>;
+    ? <a key={href} href={href} aria-current={activeSection === key ? "page" : undefined} onClick={() => handleNavigation(key)}>{label}</a>
+    : <Link key={href} href={href} aria-current={activeSection === key ? "location" : undefined} scroll onClick={() => handleNavigation(key)}>{label}</Link>;
   return (
-    <header className="site-header">
-      <div className="container header-inner">
+    <header className={styles.header}>
+      <div className={`${styles.wrap} ${styles.headerInner}`}>
         <Logo />
-        <nav className="desktop-nav" aria-label="Navegación principal">
+        <nav id="navegacion" className={`${styles.nav} ${open ? styles.navOpen : ""}`} aria-label="Navegación principal">
           {links.map(navigationLink)}
+          <Link className={styles.aula} href="/auth?next=%2Flearn" onClick={() => setOpen(false)}>Aula virtual</Link>
         </nav>
-        <div className="header-actions">
-          <Link className="login-button" href="/auth?next=%2Flearn"><span>Aula Virtual</span></Link>
-        </div>
-        <button className="menu-button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="mobile-nav" aria-label={open ? "Cerrar menú" : "Abrir menú"}>
+        <button className={styles.menuButton} type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="navegacion" aria-label={open ? "Cerrar menú" : "Abrir menú"}>
           {open ? <X /> : <Menu />}
         </button>
       </div>
-      {open && (
-        <nav id="mobile-nav" className="mobile-nav" aria-label="Navegación móvil">
-          {links.map(navigationLink)}
-          <Link className="mobile-aula-cta" href="/auth?next=%2Flearn" onClick={() => setOpen(false)}>Aula Virtual</Link>
-        </nav>
-      )}
     </header>
   );
 }

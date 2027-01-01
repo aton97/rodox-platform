@@ -14,5 +14,6 @@ test("el programa del panel tiene prioridad sobre el de la ficha", () => {
   const initial = { title: "Introducción", description: "Primera unidad del programa definido por administración.", lessons: [] };
   assert.equal(courseProgram([initial], detail), detail.modules);
   assert.deepEqual(courseProgram([initial]), []);
+  assert.deepEqual(courseProgram([{ ...initial, description: "Primer módulo del programa definido por administración." }]), []);
   assert.deepEqual(courseProgram([{ ...initial, lessons: ["Variables"] }], detail), [{ title: "Introducción", description: "", topics: ["Variables"] }]);
 });

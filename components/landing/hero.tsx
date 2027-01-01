@@ -1,29 +1,31 @@
-"use client";
-
-import { ArrowLeft, ArrowRight, CalendarDays, Radio } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { formatStartDay, groupAvailability, type PublicCourse } from "@/lib/catalog/courses";
+import styles from "./public.module.css";
 
-const slides = [
-  { image: "/images/live/hero-live-python.png", eyebrow: "Clases en vivo", title: <>Aprende <em>en vivo.</em><br/>Pregunta, practica y avanza.</>, description: "Cursos online con fechas, docentes expertos y acompañamiento real." },
-  { image: "/images/live/course-sql.png", eyebrow: "Aprendizaje acompañado", title: <>Resuelve tus dudas <em>en el momento.</em></>, description: "Participa, comparte pantalla y aprende junto a tu docente y compañeros." },
-  { image: "/images/live/course-git.png", eyebrow: "Grupos con vacantes limitadas", title: <>Avanza con una ruta <em>y un horario claros.</em></>, description: "Clases programadas, materiales organizados y acceso desde un solo lugar." },
-];
-
-export function Hero() {
-  const [active, setActive] = useState(0);
-  useEffect(() => { const timer = window.setInterval(() => setActive((current) => (current + 1) % slides.length), 7000); return () => window.clearInterval(timer); }, []);
-  const show = (index: number) => setActive((index + slides.length) % slides.length);
-
-  return <section id="inicio" className="live-hero" aria-roledescription="carrusel" aria-label="Cursos en vivo RODOx">
-    {slides.map((slide, index) => <div className={`live-hero__slide${index === active ? " is-active" : ""}`} key={slide.image} aria-hidden={index !== active}>
-      <Image src={slide.image} alt="" fill priority={index === 0} sizes="100vw" className="live-hero__image"/>
-      <div className="live-hero__shade"/>
-      <div className="container live-hero__content"><span className="live-pill"><Radio/>{slide.eyebrow}</span><h1>{slide.title}</h1><p>{slide.description}</p><div className="live-hero__actions"><Link className="button" href="/courses">Explorar cursos <ArrowRight/></Link><a className="button button--glass" href="#proximos-cursos"><CalendarDays/>Ver agenda</a></div></div>
-    </div>)}
-    <button className="live-hero__arrow live-hero__arrow--left" type="button" aria-label="Diapositiva anterior" onClick={() => show(active - 1)}><ArrowLeft/></button>
-    <button className="live-hero__arrow live-hero__arrow--right" type="button" aria-label="Diapositiva siguiente" onClick={() => show(active + 1)}><ArrowRight/></button>
-    <div className="live-hero__dots">{slides.map((slide, index) => <button type="button" key={slide.image} className={index === active ? "active" : ""} aria-label={`Mostrar diapositiva ${index + 1}`} aria-current={index === active} onClick={() => show(index)}/>)}</div>
-  </section>;
+/** Portada. Destaca el próximo curso con vacantes o, si no hay fechas, el primero de la lista. */
+export function Hero({ courses }: { courses: PublicCourse[] }) {
+  const next = courses.find((course) => course.groups.some((group) => group.seats_left)) ?? courses[0];
+  const group = next?.groups.find((item) => item.seats_left);
+  return <section id="inicio" className={styles.navy}><div className={`${styles.wrap} ${styles.hero}`}>
+    <div className={styles.heroCopy}>
+      <h1 className={styles.heroTitle}>Aprende tecnología en vivo, con un docente que te responde</h1>
+      <p className={styles.text}>Clases con horario fijo, práctica en cada sesión y certificado digital al aprobar.</p>
+      <div className={styles.actions}>
+        <a className={`${styles.button} ${styles.light}`} href="#proximos-cursos">Ver cursos y fechas</a>
+        <a className={`${styles.button} ${styles.onNavy}`} href="#como-funciona">Cómo funciona</a>
+      </div>
+    </div>
+    <div className={styles.heroCard}>
+      <Image className={styles.heroPhoto} src="/images/live/hero-live-python.png" alt="Docente explicando durante una clase en vivo" width={1536} height={864} priority sizes="(max-width: 860px) 100vw, 540px" />
+      {next ? <div className={styles.heroNext}>
+        <div>
+          <span>{group ? `Próximo inicio: ${formatStartDay(group.starts_at)}` : "Próxima fecha por anunciar"}</span>
+          <strong>{next.title}</strong>
+          {group ? <span>{groupAvailability(group)}</span> : null}
+        </div>
+        <Link className={styles.button} href={`/courses/${next.slug}`}>Ver curso</Link>
+      </div> : null}
+    </div>
+  </div></section>;
 }

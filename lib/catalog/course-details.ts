@@ -53,11 +53,11 @@ export function courseDetail(slug: string): CourseDetail | undefined {
   return courseDetails[slug] ?? courseDetails[base] ?? courseDetails[aliases[base] ?? ""];
 }
 
-const defaultModule = "Primera unidad del programa definido por administración.";
+const isPlaceholder = (description: string) => /^Primer[oa]? (unidad|módulo) del programa definido por administración\.$/.test(description);
 
 /** El programa del panel. Si solo tiene la unidad inicial vacía, usa el de la ficha. */
 export function courseProgram(modules: { title: string; description: string; lessons: string[] }[], detail?: CourseDetail) {
-  const own = modules.filter((module) => module.lessons.length || module.description !== defaultModule);
-  if (own.length) return own.map((module) => ({ title: module.title, description: module.description === defaultModule ? "" : module.description, topics: module.lessons }));
+  const own = modules.filter((module) => module.lessons.length || !isPlaceholder(module.description));
+  if (own.length) return own.map((module) => ({ title: module.title, description: isPlaceholder(module.description) ? "" : module.description, topics: module.lessons }));
   return detail?.modules ?? [];
 }

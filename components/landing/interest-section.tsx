@@ -1,5 +1,12 @@
 import { InterestForm } from "@/components/forms/interest-form";
+import styles from "./public.module.css";
 
-export function InterestSection({ course }: { course?: string }) {
-  return <section id="unete" className="section waitlist"><div className="container waitlist-grid"><div><span className="eyebrow">Próximas fechas</span><h2>{course ? "Solicita información o tu vacante." : "Sé parte de los próximos cursos."}</h2><p>{course ? `Déjanos tus datos y te escribiremos sobre ${course}: fechas, precio y cómo inscribirte.` : "Estamos preparando nuevas experiencias en vivo en RODOx. Déjanos tus datos y sé de los primeros en enterarte."}</p><div className="waitlist-proof"><span>01</span><p><strong>Aprendizaje práctico</strong>Rutas enfocadas en construir.</p></div><div className="waitlist-proof"><span>02</span><p><strong>Personas cercanas</strong>Experiencia que entiende tu contexto.</p></div><div className="waitlist-proof"><span>03</span><p><strong>Comunidad desde el inicio</strong>Avanza acompañado.</p></div></div><InterestForm course={course} /></div></section>;
+export function InterestSection() {
+  return <section id="unete" className={`${styles.section} ${styles.soft}`}><div className={`${styles.wrap} ${styles.split} ${styles.centered}`}>
+    <div className={styles.stack}>
+      <h2 className={styles.title}>¿No sabes qué curso elegir?</h2>
+      <p className={styles.text}>Cuéntanos cómo contactarte y te ayudamos a encontrar el que va contigo.</p>
+    </div>
+    <InterestForm />
+  </div></section>;
 }

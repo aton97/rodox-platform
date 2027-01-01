@@ -37,6 +37,8 @@ export function courseTheme(course: Pick<PublicCourse, "slug" | "title">): Theme
 
 const lima = { timeZone: "America/Lima" } as const;
 export const formatStart = (value: string) => new Intl.DateTimeFormat("es-PE", { day: "numeric", month: "long", ...lima }).format(new Date(value));
+/** Con el día de la semana: "lunes 18 de enero". */
+export const formatStartDay = (value: string) => new Intl.DateTimeFormat("es-PE", { weekday: "long", day: "numeric", month: "long", ...lima }).format(new Date(value)).replace(",", "");
 export const formatRange = (group: PublicGroup) => `${formatStart(group.starts_at)} al ${new Intl.DateTimeFormat("es-PE", { day: "numeric", month: "long", year: "numeric", ...lima }).format(new Date(group.ends_at))}`;
 
 export function formatPrice(cents: number, currency: string) {

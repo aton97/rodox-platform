@@ -1,12 +1,16 @@
 import type { Metadata } from "next";
-import { ArrowRight, Award, BadgeCheck, CalendarDays, Clock3, Layers3, Radio, Users } from "lucide-react";
 import Image from "next/image";
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { EnrollmentBar, EnrollmentForm, EnrollmentProvider, GroupPicker } from "@/components/catalog/course-enrollment";
+import { Faq } from "@/components/landing/faq";
+import { Price } from "@/components/landing/price";
+import styles from "@/components/landing/public.module.css";
+import { Teachers } from "@/components/landing/teachers";
 import { Footer } from "@/components/layout/footer";
 import { Header } from "@/components/layout/header";
-import { InterestSection } from "@/components/landing/interest-section";
 import { courseDetail, courseProgram } from "@/lib/catalog/course-details";
-import { courseTheme, formatPrice, formatRange, formatStart, groupAvailability } from "@/lib/catalog/courses";
+import { courseTheme, formatPrice, formatStartDay, groupAvailability } from "@/lib/catalog/courses";
 import { getPublicCourses } from "@/lib/catalog/public-courses";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -29,23 +33,57 @@ export default async function CourseDetailPage({ params }: Props) {
   const course = await findCourse(slug);
   if (!course) notFound();
   const detail = courseDetail(slug);
-  const theme = courseTheme(course);
   const program = courseProgram(course.modules, detail);
   const hours = `${course.academic_hours} horas académicas`;
-  return <><Header /><main className={`course-landing catalog-card--${theme.accent}`}>
-    <section className="course-landing-hero"><div className="container"><div className="course-landing-hero__grid"><div className="course-landing-hero__copy"><h1>{course.title}</h1><p>{course.summary}</p><div className="course-hero-meta"><span><Radio/>En vivo</span><span><Clock3/>{hours}</span><span><Layers3/>Nivel {course.level.toLowerCase()}</span></div></div><div className="course-landing-visual" aria-label={`Representación visual de ${course.title}`}><div className="course-hero-art"><Image src={theme.hero} alt={`Ilustración tecnológica del curso ${course.title}`} fill sizes="(max-width: 900px) 100vw, 52vw"/></div>{detail ? <div className="course-hero-skills">{detail.skills.map((skill) => <span key={skill}>{skill}</span>)}</div> : null}</div></div></div></section>
+  const groups = course.groups.map((group) => ({
+    start: capitalize(formatStartDay(group.starts_at)),
+    detail: [group.schedule || "Horario por confirmar", group.teacher ? `con ${group.teacher}` : ""].filter(Boolean).join(", "),
+    availability: groupAvailability(group),
+    open: group.seats_left > 0,
+  }));
 
-    <section className="course-info-section"><div className="container course-info-grid"><div className="course-info-copy"><span className="eyebrow">Información del curso</span><h2>{detail?.promise ?? "Aprende en vivo, practicando clase a clase."}</h2><p>Avanza paso a paso con clases en vivo, práctica guiada y materiales organizados para aplicar lo aprendido en un proyecto real.</p>{detail ? <div className="course-result"><Award/><span><small>Al finalizar el curso</small><strong>{detail.outcome}</strong></span></div> : null}</div><div className="course-facts"><h3>Detalles del curso</h3><article><Clock3/><span>Duración</span><strong>{hours}</strong></article><article><Radio/><span>Modalidad</span><strong>100% en vivo</strong></article><article><Layers3/><span>Nivel</span><strong>{course.level}</strong></article></div></div></section>
-
-    <section className="course-dates-section" id="fechas"><div className="container"><span className="eyebrow">{course.groups.length ? "Próximas fechas" : "Próxima edición"}</span><h2>{course.groups.length ? "Un horario claro para organizar tu aprendizaje." : "Estamos preparando la próxima fecha."}</h2>
-      {course.groups.length ? <div className="course-date-list">{course.groups.map((group) => <article key={`${group.name}-${group.starts_at}`}><div><CalendarDays/><span>Inicio</span><strong>{formatStart(group.starts_at)}</strong></div><div><CalendarDays/><span>Duración</span><strong>{formatRange(group)}</strong></div><div><Clock3/><span>Horario</span><strong>{group.schedule || "Por confirmar"}</strong></div><div><Users/><span>{group.teacher ? `Con ${group.teacher}` : "Disponibilidad"}</span><strong>{groupAvailability(group)}</strong></div><b className={group.seats_left ? undefined : "is-full"}><i/>{group.seats_left ? "Inscripciones abiertas" : "Grupo completo"}</b><a className="button course-date-cta" href="#unete">{group.seats_left ? "Solicitar vacante" : "Avisarme"} <ArrowRight/></a></article>)}</div> : <p className="course-dates-empty">Déjanos tus datos y te avisaremos cuando abramos inscripciones. <a className="button" href="#unete">Avisarme <ArrowRight/></a></p>}
+  return <EnrollmentProvider groups={groups}><Header /><div className={styles.page}><main>
+    <section className={styles.navy}><div className={`${styles.wrap} ${styles.courseHero}`}>
+      <div className={styles.heroCopy}>
+        <Link className={styles.textLink} href="/courses">Todos los cursos</Link>
+        <h1 className={styles.heroTitle}>{course.title}</h1>
+        <p className={styles.text}>{course.summary}</p>
+        <ul className={styles.tags}><li>Nivel {course.level.toLowerCase()}</li><li>{hours}</li><li>En vivo</li><li>Certificado al aprobar</li></ul>
+        <div className={styles.art}><Image src={courseTheme(course).hero} alt="" fill sizes="540px" /></div>
+      </div>
+      <div className={styles.enroll}>
+        <Price course={course} note="Pago único, con certificado" />
+        <GroupPicker />
+      </div>
     </div></section>
 
-    <section className="course-investment"><div className="container"><div className="course-section-heading course-section-heading--centered"><div><span className="eyebrow">Inversión</span><h2>Una sola tarifa, clara y accesible.</h2><p>Incluye las clases en vivo y el certificado digital al aprobar el curso.</p></div></div><div className="course-price-grid course-price-grid--single"><article className="featured">{course.list_price_cents ? <b>Promoción vigente</b> : null}<Users/><span>Tarifa única</span><div className="course-price-offer">{course.list_price_cents ? <small>Precio regular <s>{formatPrice(course.list_price_cents, course.currency)}</s></small> : null}<strong>{course.price_cents ? formatPrice(course.price_cents, course.currency) : "Consulta el precio"}</strong><em>Clases + certificado</em></div></article></div></div></section>
+    {detail ? <section className={styles.section}><div className={`${styles.wrap} ${styles.split}`}>
+      <div className={styles.stack}><h2 className={styles.title}>{detail.outcome}</h2><p className={styles.text}>{detail.promise}</p></div>
+      <div className={styles.lists}>
+        <div><h3>Es para ti si eres</h3><ul>{detail.audience.map((item) => <li key={item}>{item}</li>)}</ul></div>
+        <div><h3>Qué necesitas</h3><ul>{detail.prerequisites.map((item) => <li key={item}>{item}</li>)}</ul></div>
+      </div>
+    </div></section> : null}
 
-    {program.length ? <section className="course-syllabus-section"><div className="container"><div className="course-section-heading"><div><span className="eyebrow">Contenido del curso</span><h2>Una ruta práctica, unidad por unidad.</h2></div><p>Cada etapa combina conceptos, ejercicios en vivo y avances para el proyecto final.</p></div><div className="course-syllabus-grid">{program.map((module,index)=><article key={module.title}><span>{String(index+1).padStart(2,"0")}</span><h3>{module.title}</h3>{module.description ? <p>{module.description}</p> : null}{module.topics.length ? <ul>{module.topics.map((topic,position)=><li key={position}>{topic}</li>)}</ul> : null}</article>)}</div></div></section> : null}
+    {program.length ? <section className={`${styles.section} ${styles.soft}`}><div className={`${styles.wrap} ${styles.split}`}>
+      <div className={styles.stack}><h2 className={styles.title}>Qué vas a aprender</h2><p className={styles.text}>{program.length === 1 ? "Una unidad" : `${program.length} unidades`}, con práctica en vivo.</p></div>
+      <div className={styles.stack}>{program.map((module, index) => <details className={styles.unit} key={index} open={index === 0}>
+        <summary>{module.title}</summary>
+        {module.description ? <p>{module.description}</p> : null}
+        {module.topics.length ? <ul>{module.topics.map((topic, position) => <li key={position}>{topic}</li>)}</ul> : null}
+      </details>)}</div>
+    </div></section> : null}
 
-    <section className="course-certificate"><div className="container"><div className="course-certificate__copy"><BadgeCheck/><span className="eyebrow">Certificado RODOx</span><h2>Un respaldo profesional para tu aprendizaje.</h2><p>Al aprobar el curso, recibirás un certificado digital verificable que acredita las competencias desarrolladas.</p><ul><li><BadgeCheck/>Identidad y curso verificados</li><li><BadgeCheck/>Código único de validación</li><li><BadgeCheck/>{hours} acreditadas</li></ul></div><div className="certificate-preview"><div className="certificate-preview__inner"><i className="certificate-corner certificate-corner--tl"/><i className="certificate-corner certificate-corner--tr"/><i className="certificate-corner certificate-corner--bl"/><i className="certificate-corner certificate-corner--br"/><header><strong>RODO<span>x</span></strong><small>FORMACIÓN PROFESIONAL EN VIVO</small></header><div className="certificate-title"><span>◆</span><strong>CERTIFICADO DE APROBACIÓN</strong><span>◆</span></div><p>Se otorga el presente certificado a</p><h3>NOMBRE DEL ESTUDIANTE</h3><p>por haber aprobado satisfactoriamente el curso</p><h4>{course.title}</h4><div className="certificate-meta"><span><Clock3/>Duración: <b>{hours}</b></span><span><Radio/>Modalidad: <b>100% en vivo</b></span></div><footer><span className="certificate-signature"><i>Firma autorizada</i><b>Dirección Académica</b></span><div className="certificate-seal"><Award/><small>RODOx</small></div><span className="certificate-signature"><i>Firma autorizada</i><b>CEO DE RODOX</b></span><span className="certificate-verification"><i className="certificate-qr" aria-hidden="true"/><b>RX-{course.slug.slice(0,3).toUpperCase()}-0001</b><small>Verifica la autenticidad<br/>del certificado</small></span></footer></div></div></div></section>
-    <InterestSection course={course.title} />
-  </main><Footer /></>;
+    <Teachers courses={[course]} />
+
+    <section className={styles.section}><div className={`${styles.wrap} ${styles.split} ${styles.centered}`}>
+      <div className={styles.stack}><h2 className={styles.title}>Un certificado que se puede comprobar</h2><p className={styles.text}>Al aprobar recibes un certificado digital. Cualquier persona puede verificarlo con su código.</p></div>
+      <div className={styles.certificate}><div><span>Certificado de aprobación</span><strong>Nombre del estudiante</strong><b>{course.title}</b><span>{hours}, 100% en vivo</span></div></div>
+    </div></section>
+
+    <Faq level={course.level} />
+    <EnrollmentForm course={course.title} />
+  </main><Footer /><EnrollmentBar price={course.price_cents ? formatPrice(course.price_cents, course.currency) : "Consulta el precio"} /></div></EnrollmentProvider>;
 }
+
+const capitalize = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);

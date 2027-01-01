@@ -1,27 +1,15 @@
-import { ArrowUpRight } from "lucide-react";
-import { SectionTitle } from "@/components/ui/section-title";
+import styles from "./public.module.css";
 
 const steps = [
-  ["01", "Aprende", "Cursos prácticos impartidos por personas cercanas a tu realidad."],
-  ["02", "Construye", "Aplica lo aprendido desarrollando proyectos."],
-  ["03", "Comparte", "Colabora con otros miembros de la comunidad."],
-  ["04", "Enseña", "Cuando estés preparado, conviértete en instructor y comparte lo que sabes."],
+  ["Separas tu vacante", "Dejas tus datos y te escribimos para confirmar tu inscripción. Recién ahí pagas."],
+  ["Entras a clase en vivo", "Preguntas al momento y practicas con tu docente y tu grupo."],
+  ["Repasas cuando quieras", "Los materiales y las grabaciones publicadas quedan en tu aula."],
+  ["Recibes tu certificado", "Al aprobar, obtienes un certificado digital con código de verificación."],
 ];
 
 export function HowItWorks() {
-  return (
-    <section id="como-funciona" className="section">
-      <div className="container">
-        <SectionTitle eyebrow="Cómo funciona" title="Una rueda que convierte conocimiento en experiencia." description="En RODOx, aprender es solo el comienzo." />
-        <div className="steps-grid">
-          {steps.map(([number, title, text], index) => (
-            <article className="step-card" key={number}>
-              <span>{number}</span><ArrowUpRight size={18} /><h3>{title}</h3><p>{text}</p>
-              {index === 3 && <small>Vuelve al inicio ↻</small>}
-            </article>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
+  return <section id="como-funciona" className={`${styles.section} ${styles.soft}`}><div className={styles.wrap}>
+    <h2 className={styles.title}>Así será tu curso</h2>
+    <ol className={styles.steps}>{steps.map(([title, text]) => <li key={title}><strong>{title}</strong><span>{text}</span></li>)}</ol>
+  </div></section>;
 }
