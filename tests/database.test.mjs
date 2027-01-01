@@ -167,9 +167,11 @@ async function asVisitor(sql, params = []) {
 
 test("la web pública muestra solo cursos publicados y grupos en inscripción", async () => {
   const course = await newCourse();
-  await db.query("update public.courses set title = 'Visible', price_cents = 6000, list_price_cents = 10000 where id = $1", [course]);
+  await as(admin, "update public.courses set title = 'Visible', moderation_status = 'approved', price_cents = 6000, list_price_cents = 10000 where id = $1", [course]);
   const draft = await newCourse();
   await as(admin, "update public.courses set title = 'Oculto', status = 'draft' where id = $1", [draft]);
+  const unapproved = await newCourse();
+  await as(admin, "update public.courses set title = 'Sin aprobar', status = 'published', moderation_status = 'not_submitted' where id = $1", [unapproved]);
   const open = await newCohort(course, { capacity: 3 });
   await newCohort(course, { status: "draft" });
   await newCohort(course, { status: "completed" });
@@ -183,7 +185,7 @@ test("la web pública muestra solo cursos publicados y grupos en inscripción", 
   await withdraw((await membershipOf(withdrawn, course)).id);
 
   const catalog = (await asVisitor("select public.public_catalog() as data"))[0].data;
-  assert.equal(catalog.some((item) => item.title === "Oculto"), false);
+  assert.equal(catalog.some((item) => ["Oculto", "Sin aprobar"].includes(item.title)), false);
   const shown = catalog.find((item) => item.title === "Visible");
   assert.deepEqual([shown.price_cents, shown.list_price_cents, shown.academic_hours], [6000, 10000, 16]);
   assert.equal(shown.groups.length, 1);

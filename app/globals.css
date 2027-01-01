@@ -2145,3 +2145,5 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .course-date-cta svg{flex:none;width:18px;height:18px;color:inherit}
 @media(max-width:660px){.course-certificate>.container{grid-template-columns:minmax(0,1fr)}.certificate-preview{zoom:.55}}
 @media(max-width:360px){.certificate-preview{zoom:.47}}
+.admin-workspace.admin-leads-page .admin-course-table tbody td{display:table-cell}
+.admin-leads-page .admin-table-detail small{overflow:visible;text-overflow:clip}.admin-leads-page .admin-table-detail a{color:#096ee5}
