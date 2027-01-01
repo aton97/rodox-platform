@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { parseLimaInput } from "@/lib/datetime";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
@@ -170,17 +171,17 @@ export async function createAdminCohort(formData: FormData) {
   const scheduleText = String(formData.get("scheduleText") ?? "").trim();
   const fromGroups = String(formData.get("fromGroups") ?? "") === "1";
   const errorPath = fromGroups ? "/admin/groups/new" : `/admin/courses/${courseId}?tab=grupos`;
-  const redirectWithError = (message: string): never => redirect(appendQuery(errorPath, `error=${encodeURIComponent(message)}`));
-  const startDate = new Date(startsAt);
-  const endDate = new Date(endsAt);
+  const redirectWithError: (message: string) => never = (message) => redirect(appendQuery(errorPath, `error=${encodeURIComponent(message)}`));
+  const startDate = parseLimaInput(startsAt);
+  const endDate = parseLimaInput(endsAt);
 
   if (!courseId) redirectWithError("Selecciona el curso del grupo.");
   if (name.length < 3) redirectWithError("El nombre del grupo debe tener al menos 3 caracteres.");
   if (!period) redirectWithError("Completa el periodo académico del grupo.");
   if (!section) redirectWithError("Completa la sección del grupo.");
   if (!scheduleText) redirectWithError("Completa los días y el horario del grupo.");
-  if (!startsAt || Number.isNaN(startDate.getTime())) redirectWithError("Selecciona una fecha de inicio válida.");
-  if (!endsAt || Number.isNaN(endDate.getTime())) redirectWithError("Selecciona una fecha de finalización válida.");
+  if (!startDate) redirectWithError("Selecciona una fecha de inicio válida.");
+  if (!endDate) redirectWithError("Selecciona una fecha de finalización válida.");
   if (endDate <= startDate) redirectWithError("La fecha de finalización debe ser posterior a la fecha de inicio.");
   if (!Number.isInteger(capacity) || capacity < 1 || capacity > 500) redirectWithError("La capacidad debe ser un número entre 1 y 500.");
   if (!["draft", "open", "in_progress"].includes(status)) redirectWithError("Selecciona un estado válido para el grupo.");
@@ -205,10 +206,10 @@ export async function createAdminLiveSession(formData: FormData) {
   const startsAt = String(formData.get("startsAt") ?? "");
   const endsAt = String(formData.get("endsAt") ?? "");
   const meetUrl = String(formData.get("meetUrl") ?? "").trim();
+  const sessionStart = parseLimaInput(startsAt); const sessionEnd = parseLimaInput(endsAt);
   const returnTo = groupReturnPath(formData, `/admin/courses/${courseId}?tab=cronograma`);
-  if (!courseId || !cohortId || title.length < 3 || !startsAt || !endsAt || new Date(endsAt) <= new Date(startsAt) || !/^https:\/\/meet\.google\.com\/[a-z-]+(?:\?.*)?$/i.test(meetUrl)) redirect(appendQuery(returnTo, "error=Revisa+la+clase+y+el+enlace+de+Google+Meet"));
+  if (!courseId || !cohortId || title.length < 3 || !sessionStart || !sessionEnd || sessionEnd <= sessionStart || !/^https:\/\/meet\.google\.com\/[a-z-]+(?:\?.*)?$/i.test(meetUrl)) redirect(appendQuery(returnTo, "error=Revisa+la+clase+y+el+enlace+de+Google+Meet"));
   const { data: cohort } = await supabase.from("cohorts").select("id,course_id,starts_at,ends_at,status").eq("id", cohortId).single();
-  const sessionStart = new Date(startsAt); const sessionEnd = new Date(endsAt);
   if (!cohort || cohort.course_id !== courseId || ["completed", "cancelled"].includes(cohort.status) || sessionStart < new Date(cohort.starts_at) || sessionEnd > new Date(cohort.ends_at)) redirect(appendQuery(returnTo, "error=La+clase+debe+estar+dentro+del+periodo+activo+del+grupo"));
   const { error } = await supabase.from("live_sessions").insert({ course_id: courseId, cohort_id: cohortId, module_id: moduleId, title, starts_at: sessionStart.toISOString(), ends_at: sessionEnd.toISOString(), meet_url: meetUrl, status: "scheduled" });
   if (error) redirect(appendQuery(returnTo, "error=No+se+pudo+programar+la+clase"));
@@ -226,10 +227,10 @@ export async function updateAdminLiveSession(formData: FormData) {
   const startsAt = String(formData.get("startsAt") ?? "");
   const endsAt = String(formData.get("endsAt") ?? "");
   const meetUrl = String(formData.get("meetUrl") ?? "").trim();
+  const sessionStart = parseLimaInput(startsAt); const sessionEnd = parseLimaInput(endsAt);
   const returnTo = `/admin/groups/${cohortId}?tab=schedule`;
-  if (!sessionId || !cohortId || title.length < 3 || !startsAt || !endsAt || new Date(endsAt) <= new Date(startsAt) || !/^https:\/\/meet\.google\.com\/[a-z-]+(?:\?.*)?$/i.test(meetUrl)) redirect(appendQuery(returnTo, "error=Revisa+los+datos+de+la+clase"));
+  if (!sessionId || !cohortId || title.length < 3 || !sessionStart || !sessionEnd || sessionEnd <= sessionStart || !/^https:\/\/meet\.google\.com\/[a-z-]+(?:\?.*)?$/i.test(meetUrl)) redirect(appendQuery(returnTo, "error=Revisa+los+datos+de+la+clase"));
   const { data: cohort } = await supabase.from("cohorts").select("starts_at,ends_at,status").eq("id", cohortId).single();
-  const sessionStart = new Date(startsAt); const sessionEnd = new Date(endsAt);
   if (!cohort || ["completed", "cancelled"].includes(cohort.status) || sessionStart < new Date(cohort.starts_at) || sessionEnd > new Date(cohort.ends_at)) redirect(appendQuery(returnTo, "error=La+clase+debe+estar+dentro+del+periodo+activo+del+grupo"));
   const { error } = await supabase.from("live_sessions").update({ module_id: moduleId, title, starts_at: sessionStart.toISOString(), ends_at: sessionEnd.toISOString(), meet_url: meetUrl }).eq("id", sessionId).eq("cohort_id", cohortId);
   if (error) redirect(appendQuery(returnTo, "error=No+se+pudo+reprogramar+la+clase"));
@@ -269,7 +270,9 @@ export async function saveAdminAttendance(formData: FormData) {
   if (!sessionId || !cohortId || !userId || !["present", "late", "early_departure", "absent", "excused"].includes(status)) redirect(`${returnTo}&error=Registro+inválido`);
   const [{ data: session }, { data: membership }] = await Promise.all([supabase.from("live_sessions").select("id,cohort_id").eq("id", sessionId).single(), supabase.from("cohort_memberships").select("id").eq("cohort_id", cohortId).eq("user_id", userId).eq("status", "active").maybeSingle()]);
   if (!session || session.cohort_id !== cohortId || !membership) redirect(`${returnTo}&error=El+estudiante+no+pertenece+a+esta+clase`);
-  const payload = { session_id: sessionId, user_id: userId, status, notes, entered_at: enteredAt ? new Date(enteredAt).toISOString() : null, exited_at: exitedAt ? new Date(exitedAt).toISOString() : null, marked_by: user.id, marked_at: new Date().toISOString() };
+  const entered = enteredAt ? parseLimaInput(enteredAt) : null; const exited = exitedAt ? parseLimaInput(exitedAt) : null;
+  if ((enteredAt && !entered) || (exitedAt && !exited) || (entered && exited && exited < entered)) redirect(`${returnTo}&error=Revisa+las+horas+de+entrada+y+salida`);
+  const payload = { session_id: sessionId, user_id: userId, status, notes, entered_at: entered?.toISOString() ?? null, exited_at: exited?.toISOString() ?? null, marked_by: user.id, marked_at: new Date().toISOString() };
   const { error } = await supabase.from("attendance_records").upsert(payload, { onConflict: "session_id,user_id" });
   if (error) redirect(`${returnTo}&error=No+se+pudo+guardar+la+asistencia`);
   revalidatePath("/admin/attendance"); redirect(`${returnTo}&saved=attendance`);
@@ -287,6 +290,14 @@ export async function setAdminBulkAttendance(formData: FormData) {
   revalidatePath("/admin/attendance"); redirect(`${returnTo}&saved=bulk-attendance`);
 }
 
+type CertificateRequirement = { user_id: string; attendance_percent: number; score_percent: number; minimum_attendance: number; minimum_score: number; eligible: boolean };
+
+async function certificateRequirements(supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>, cohortId: string) {
+  const { data, error } = await supabase.rpc("certificate_eligibility", { cohort_uuid: cohortId });
+  if (error) { console.error("Certificate eligibility check failed", { code: error.code, message: error.message, cohortId }); return null; }
+  return new Map(((data ?? []) as CertificateRequirement[]).map((row) => [row.user_id, row]));
+}
+
 export async function issueCertificate(formData: FormData) {
   const { supabase } = await adminClient();
   const userId = String(formData.get("userId") ?? "");
@@ -302,6 +313,10 @@ export async function issueCertificate(formData: FormData) {
   if (!cohort || cohort.course_id !== courseId || cohort.status !== "completed") redirect(`${returnTo}?error=Solo+se+emiten+certificados+de+grupos+finalizados`);
   const { data: existing } = await supabase.from("certificates").select("id,status").eq("user_id", userId).eq("course_id", courseId).in("status", ["pending", "issued"]).maybeSingle();
   if (existing?.status === "issued") redirect(`${returnTo}?error=El+estudiante+ya+tiene+un+certificado+emitido`);
+  const requirements = await certificateRequirements(supabase, cohortId);
+  const requirement = requirements?.get(userId);
+  if (!requirement) redirect(`${returnTo}?error=No+se+pudo+verificar+la+nota+y+la+asistencia`);
+  if (!requirement.eligible) redirect(`${returnTo}?error=${encodeURIComponent(`No cumple los requisitos: nota ${requirement.score_percent}% (mínimo ${requirement.minimum_score}%) y asistencia ${requirement.attendance_percent}% (mínimo ${requirement.minimum_attendance}%).`)}`);
   let { data: template, error: templateError } = await supabase.from("certificate_templates").select("id").eq("course_id", courseId).maybeSingle();
   if (!template && !templateError) {
     const result = await supabase.from("certificate_templates").insert({ course_id: courseId, title: "Certificado de aprobación", signer_name: "CEO DE RODOX", signer_role: "CEO DE RODOX", minimum_score: 70, minimum_attendance: 80, academic_hours: 16 }).select("id").single();
@@ -333,7 +348,9 @@ export async function issueCertificatesBulk(formData: FormData) {
 
   let issued = 0;
   let skipped = 0;
+  let unqualified = 0;
   const templateCache = new Map<string, string>();
+  const requirementCache = new Map<string, Awaited<ReturnType<typeof certificateRequirements>>>();
   for (const selection of selections) {
     const [userId, courseId, cohortId] = selection.split("|");
     if (!userId || !courseId || !cohortId) { skipped += 1; continue; }
@@ -343,6 +360,11 @@ export async function issueCertificatesBulk(formData: FormData) {
       supabase.from("certificates").select("id").eq("user_id", userId).eq("course_id", courseId).in("status", ["pending", "issued"]).maybeSingle(),
     ]);
     if (!membership || !cohort || cohort.course_id !== courseId || cohort.status !== "completed" || activeCertificate) { skipped += 1; continue; }
+
+    if (!requirementCache.has(cohortId)) requirementCache.set(cohortId, await certificateRequirements(supabase, cohortId));
+    const requirement = requirementCache.get(cohortId)?.get(userId);
+    if (!requirement) { skipped += 1; continue; }
+    if (!requirement.eligible) { unqualified += 1; continue; }
 
     let templateId = templateCache.get(courseId);
     if (!templateId) {
@@ -362,7 +384,7 @@ export async function issueCertificatesBulk(formData: FormData) {
     if (error) skipped += 1; else issued += 1;
   }
   revalidatePath("/admin/certificates"); revalidatePath("/learn/certificates");
-  redirect(`/admin/certificates?saved=bulk&issued=${issued}&skipped=${skipped}`);
+  redirect(`/admin/certificates?saved=bulk&issued=${issued}&skipped=${skipped}&unqualified=${unqualified}`);
 }
 
 export async function updateCertificateTemplate(formData: FormData) {
@@ -392,11 +414,12 @@ export async function updateAdminCohort(formData: FormData) {
   const period = String(formData.get("period") ?? "").trim();
   const section = String(formData.get("section") ?? "").trim();
   const scheduleText = String(formData.get("scheduleText") ?? "").trim();
+  const startDate = parseLimaInput(startsAt); const endDate = parseLimaInput(endsAt);
   const returnTo = `/admin/groups/${cohortId}?tab=information`;
-  if (!cohortId || name.length < 3 || !period || !section || !scheduleText || !startsAt || !endsAt || capacity < 1 || new Date(endsAt) <= new Date(startsAt) || !["draft", "open", "in_progress", "completed", "cancelled"].includes(status)) redirect(appendQuery(returnTo, "error=Revisa+la+información+del+grupo"));
+  if (!cohortId || name.length < 3 || !period || !section || !scheduleText || !startDate || !endDate || capacity < 1 || endDate <= startDate || !["draft", "open", "in_progress", "completed", "cancelled"].includes(status)) redirect(appendQuery(returnTo, "error=Revisa+la+información+del+grupo"));
   const { count } = await supabase.from("cohort_memberships").select("id", { count: "exact", head: true }).eq("cohort_id", cohortId).eq("status", "active");
   if (capacity < (count ?? 0)) redirect(appendQuery(returnTo, "error=La+capacidad+no+puede+ser+menor+a+los+estudiantes+activos"));
-  const { error } = await supabase.from("cohorts").update({ name, period, section, modality: "live", schedule_text: scheduleText, starts_at: new Date(startsAt).toISOString(), ends_at: new Date(endsAt).toISOString(), capacity, status }).eq("id", cohortId);
+  const { error } = await supabase.from("cohorts").update({ name, period, section, modality: "live", schedule_text: scheduleText, starts_at: startDate.toISOString(), ends_at: endDate.toISOString(), capacity, status }).eq("id", cohortId);
   if (error) redirect(appendQuery(returnTo, "error=No+se+pudo+actualizar+el+grupo"));
   revalidatePath("/admin/groups"); revalidatePath(returnTo.split("?")[0]); revalidatePath("/learn/courses");
   redirect(appendQuery(returnTo, "saved=information"));
@@ -422,8 +445,8 @@ export async function setPlatformRole(formData: FormData) {
   const profileId = String(formData.get("profileId") ?? "");
   const role = String(formData.get("role") ?? "");
   if (!profileId || !["member", "instructor", "admin"].includes(role) || (profileId === user.id && role !== "admin")) redirect("/admin/users?error=Cambio+de+rol+inválido");
-  const { error } = await supabase.from("profiles").update({ platform_role: role }).eq("id", profileId);
-  if (error) redirect("/admin/users?error=No+se+pudo+actualizar+el+rol");
+  const { data: updated, error } = await supabase.rpc("set_platform_role", { target_user: profileId, new_role: role });
+  if (error || !updated) redirect("/admin/users?error=No+se+pudo+actualizar+el+rol");
   revalidatePath("/admin/users"); revalidatePath("/admin/courses/new"); revalidatePath("/instructor");
   redirect("/admin/users?roleUpdated=1");
 }
@@ -477,16 +500,6 @@ export async function assignStudentToCohort(formData: FormData) {
   }
   revalidatePath("/admin/enrollments"); revalidatePath("/learn/courses"); revalidatePath(returnTo.split("?")[0]);
   redirect(returnTo.startsWith("/admin/groups/") ? appendQuery(returnTo, "saved=student") : `/admin/enrollments?enrolled=${cohort.status}`);
-}
-
-export async function claimInitialAdmin() {
-  const supabase = await createServerSupabaseClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect("/auth?next=/admin");
-  const { data, error } = await supabase.rpc("claim_initial_admin");
-  if (error || !data) redirect("/admin?error=El+administrador+inicial+ya+fue+configurado");
-  revalidatePath("/admin");
-  redirect("/admin?ready=1");
 }
 
 export async function moderateCourse(formData: FormData) {

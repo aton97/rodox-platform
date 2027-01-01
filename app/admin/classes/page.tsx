@@ -77,8 +77,8 @@ export default async function AdminClassesPage({ searchParams }: Props) {
           return <tr key={session.id}>
             <td><div className="admin-class-identity"><span><Video/></span><span><strong>{session.title}</strong><small>{one(session.modules)?.title ?? "Sin unidad relacionada"}</small></span></div></td>
             <td><strong>{one(session.cohorts)?.name ?? "Grupo"}</strong></td>
-            <td>{new Intl.DateTimeFormat("es-PE", { dateStyle: "medium" }).format(new Date(session.starts_at))}</td>
-            <td>{new Intl.DateTimeFormat("es-PE", { hour: "numeric", minute: "2-digit" }).format(new Date(session.starts_at))} – {new Intl.DateTimeFormat("es-PE", { hour: "numeric", minute: "2-digit" }).format(new Date(session.ends_at))}</td>
+            <td>{new Intl.DateTimeFormat("es-PE", { dateStyle: "medium", timeZone: "America/Lima" }).format(new Date(session.starts_at))}</td>
+            <td>{new Intl.DateTimeFormat("es-PE", { hour: "numeric", minute: "2-digit", timeZone: "America/Lima" }).format(new Date(session.starts_at))} – {new Intl.DateTimeFormat("es-PE", { hour: "numeric", minute: "2-digit", timeZone: "America/Lima" }).format(new Date(session.ends_at))}</td>
             <td><span className={`admin-status admin-status--${state.key}`}>{state.label}</span></td>
             <td><span className="admin-class-actions"><Link className="admin-table-action" href={`/admin/groups/${session.cohort_id}#schedule`}>Gestionar</Link>{session.status !== "cancelled" ? <a className="admin-table-action" href={session.meet_url} target="_blank" rel="noreferrer">Meet <ExternalLink/></a> : null}</span></td>
           </tr>;

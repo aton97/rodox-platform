@@ -83,7 +83,7 @@ export default async function AdminEnrollmentsPage({ searchParams }: Props) {
           return <tr key={membership.id}>
             <td><div className="admin-enrollment-identity"><span className="admin-course-symbol"><GraduationCap/></span><div><strong>{student?.full_name || "Estudiante RODOx"}</strong><small>Acceso individual</small></div></div></td>
             <td>{course?.title ?? "Curso"}</td><td>{group?.name ?? "Grupo"}</td>
-            <td><time>{new Intl.DateTimeFormat("es-PE", { dateStyle: "medium" }).format(new Date(membership.joined_at))}</time></td>
+            <td><time>{new Intl.DateTimeFormat("es-PE", { dateStyle: "medium", timeZone: "America/Lima" }).format(new Date(membership.joined_at))}</time></td>
             <td><span className={`admin-status admin-status--${membership.status === "active" ? "approved" : "draft"}`}>{membership.status === "active" ? "Activa" : membership.status}</span></td>
           </tr>;
         })}</tbody>

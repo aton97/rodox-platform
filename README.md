@@ -14,7 +14,7 @@ RODOx es una comunidad de aprendizaje tecnológico donde estudiantes avanzados, 
 
 ## Requisitos
 
-- Node.js 20 o superior
+- Node.js 22.18 o superior
 - npm
 - Docker Desktop con el motor iniciado
 - Supabase CLI (instalado como dependencia de desarrollo)
@@ -71,12 +71,24 @@ Nunca uses una `service_role` o secret key en variables `NEXT_PUBLIC_*`.
 
 RODOx usa el rango local `55320–55329` para no colisionar con otras instancias de Supabase. La API está en `http://127.0.0.1:55321`, PostgreSQL en `55322` y Studio en `http://127.0.0.1:55323`.
 
+## Primer administrador
+
+Ninguna cuenta puede asignarse este rol desde la aplicación. Crea el usuario en Supabase (Authentication) y ejecuta una sola vez en el SQL Editor:
+
+```sql
+update public.profiles set platform_role = 'admin'
+where id = (select id from auth.users where email = 'correo-del-administrador');
+```
+
+Después, los roles se cambian desde `/admin/users`.
+
 ## Scripts
 
 - `npm run dev`: servidor de desarrollo
 - `npm run build`: build de producción local
 - `npm run lint`: ESLint
 - `npm run typecheck`: verificación TypeScript
+- `npm test`: pruebas de horarios, roles y certificados (no necesita Docker)
 - `npm run supabase:start`: inicia Supabase local
 - `npm run supabase:status`: muestra URLs y estado local
 - `npm run supabase:stop`: detiene Supabase local

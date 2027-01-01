@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { parseLimaInput } from "@/lib/datetime";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 function slugify(value: string) {
@@ -55,14 +56,6 @@ function parseLimaDateTime(value: string) {
   if (!value) return new Date();
   const parsed = new Date(`${value}:00-05:00`);
   return Number.isNaN(parsed.valueOf()) ? null : parsed;
-}
-
-function parseLimaFormDateTime(value: string) {
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return null;
-  const parsed = new Date(`${value}:00-05:00`);
-  if (Number.isNaN(parsed.valueOf())) return null;
-  const local = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Lima", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).format(parsed).replace(" ", "T");
-  return local === value ? parsed : null;
 }
 
 export async function createCourse(formData: FormData) {
@@ -134,7 +127,7 @@ export async function addLiveSession(formData: FormData) {
     supabase.from("cohorts").select("starts_at,ends_at").eq("id", cohortId).single(),
     moduleId ? supabase.from("modules").select("id").eq("id", moduleId).eq("course_id", courseId).single() : Promise.resolve({ data: null }),
   ]);
-  const start = parseLimaFormDateTime(startsAt); const end = parseLimaFormDateTime(endsAt);
+  const start = parseLimaInput(startsAt); const end = parseLimaInput(endsAt);
   if (!cohort || !moduleId || !module || title.length < 3 || !start || !end || end <= start || start < new Date(cohort.starts_at) || end > new Date(cohort.ends_at) || !validMeet || status !== "scheduled") redirect(`/instructor/groups/${cohortId}?tab=classes&error=Revisa+la+clase,+las+fechas+y+el+enlace+de+Google+Meet`);
   const { error } = await supabase.from("live_sessions").insert({ course_id: courseId, cohort_id: cohortId, module_id: moduleId, title, description, starts_at: start.toISOString(), ends_at: end.toISOString(), meet_url: meetUrl });
   if (error) {
@@ -165,8 +158,8 @@ export async function updateInstructorLiveSession(formData: FormData) {
     moduleId ? supabase.from("modules").select("id").eq("id", moduleId).eq("course_id", courseId).maybeSingle() : Promise.resolve({ data: null }),
     supabase.from("live_sessions").select("id").eq("id", sessionId).eq("cohort_id", cohortId).eq("course_id", courseId).maybeSingle(),
   ]);
-  const start = parseLimaFormDateTime(startsAt);
-  const end = parseLimaFormDateTime(endsAt);
+  const start = parseLimaInput(startsAt);
+  const end = parseLimaInput(endsAt);
   const invalid = !session || !cohort || !moduleId || !module || title.length < 3 || !start || !end || end <= start || start < new Date(cohort.starts_at) || end > new Date(cohort.ends_at) || !validMeet || !["scheduled", "completed", "cancelled"].includes(status);
   if (invalid) redirect(`/instructor/groups/${cohortId}?tab=classes&error=Revisa+la+unidad,+las+fechas,+el+estado+y+el+enlace+de+Google+Meet`);
 
@@ -309,8 +302,8 @@ export async function createGroupActivity(formData: FormData) {
     supabase.from("cohorts").select("starts_at,ends_at").eq("id", cohortId).eq("course_id", courseId).maybeSingle(),
     supabase.from("live_sessions").select("id").eq("id", sessionId ?? "").eq("cohort_id", cohortId).eq("course_id", courseId).maybeSingle(),
   ]);
-  const opens = opensAt ? parseLimaFormDateTime(opensAt) : null;
-  const due = dueAt ? parseLimaFormDateTime(dueAt) : null;
+  const opens = opensAt ? parseLimaInput(opensAt) : null;
+  const due = dueAt ? parseLimaInput(dueAt) : null;
   const invalidDates = Boolean((opensAt && !opens) || (dueAt && !due) || (opens && due && due <= opens) || (opens && cohort && (opens < new Date(cohort.starts_at) || opens > new Date(cohort.ends_at))) || (due && cohort && (due < new Date(cohort.starts_at) || due > new Date(cohort.ends_at))));
   if (!cohort || !sessionId || !linkedSession || title.length < 3 || description.length < 10 || !["task","quiz","project","simple"].includes(activityType) || !["draft","published"].includes(status) || !Number.isFinite(points) || points < 0 || points > 1000 || invalidDates) redirect(`/instructor/groups/${cohortId}?tab=activities&error=Completa+los+datos,+las+fechas+y+la+clase+obligatoria`);
   const { error } = await supabase.from("activities").insert({ course_id:courseId, cohort_id:cohortId, session_id:sessionId, title, description, activity_type:activityType, opens_at:opens?.toISOString()??null, due_at:due?.toISOString()??null, points, status, created_by:user.id });
@@ -338,8 +331,8 @@ export async function updateInstructorActivity(formData: FormData) {
     supabase.from("live_sessions").select("id").eq("id", sessionId ?? "").eq("cohort_id", cohortId).eq("course_id", courseId).maybeSingle(),
     supabase.from("activity_submissions").select("score").eq("activity_id", activityId).not("score", "is", null),
   ]);
-  const opens = opensAt ? parseLimaFormDateTime(opensAt) : null;
-  const due = dueAt ? parseLimaFormDateTime(dueAt) : null;
+  const opens = opensAt ? parseLimaInput(opensAt) : null;
+  const due = dueAt ? parseLimaInput(dueAt) : null;
   const invalidDates = Boolean((opensAt && !opens) || (dueAt && !due) || (opens && due && due <= opens) || (opens && cohort && (opens < new Date(cohort.starts_at) || opens > new Date(cohort.ends_at))) || (due && cohort && (due < new Date(cohort.starts_at) || due > new Date(cohort.ends_at))));
   const scoreExceedsMaximum = (gradedSubmissions ?? []).some((submission) => Number(submission.score) > points);
   const invalid = !cohort || !activity || !sessionId || !linkedSession || title.length < 3 || description.length < 10 || !["task", "quiz", "project", "simple"].includes(activityType) || !["draft", "published", "in_review", "finalized", "hidden"].includes(status) || !pointsText || !Number.isFinite(points) || points < 0 || points > 1000 || scoreExceedsMaximum || invalidDates;

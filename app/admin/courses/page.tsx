@@ -69,7 +69,7 @@ export default async function AdminCoursesPage({ searchParams }: Props) {
             <td><span className="admin-count-pill">{course.cohorts.length} {course.cohorts.length === 1 ? "grupo" : "grupos"}</span></td>
             <td>{students}</td>
             <td><span className={`admin-status admin-status--${course.moderation_status}`}>{statusLabel(course.moderation_status)}</span></td>
-            <td><time>{new Intl.DateTimeFormat("es-PE", { dateStyle: "medium" }).format(new Date(course.created_at))}</time></td>
+            <td><time>{new Intl.DateTimeFormat("es-PE", { dateStyle: "medium", timeZone: "America/Lima" }).format(new Date(course.created_at))}</time></td>
             <td><Link className="admin-row-action" href={`/admin/courses/${course.id}`} aria-label={`Gestionar ${course.title}`}><Settings2/>Gestionar</Link></td>
           </tr>;
         })}</tbody>
